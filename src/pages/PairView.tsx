@@ -118,7 +118,13 @@ export default function PairView() {
                   <div className="text-[10px] text-muted space-y-0.5">
                     <div>resolution {g.res_px_per_mm.toFixed(1)} px/mm{g.res_px_per_mm < 8 ? " (low)" : ""}</div>
                     <div>camera tilt: top/bottom {sign(g.keystone_tb)}% · left/right {sign(g.keystone_lr)}%</div>
-                    <div>shape vs 63×88: {sign(g.aspect_err)}%{Math.abs(g.aspect_err) >= 1.5 ? " (bowed card or corners off)" : ""}</div>
+                    <div>shape vs 63×88: listing {sign(g.aspect_err)}%{p.scan_geom?.[side] ? ` · scan ${sign(p.scan_geom[side]!.aspect_err)}%` : ""}</div>
+                    {p.shape_gap?.[side] != null && (
+                      <div className={Math.abs(p.shape_gap[side]) >= 1 ? "text-yellow" : ""}>
+                        listing outline {p.shape_gap[side] > 0 ? "taller" : "shorter"} than the scan's by {Math.abs(p.shape_gap[side]).toFixed(1)}%
+                        {p.shape_gap[side] >= 1 ? ": top/bottom edges likely past the cut (sleeve, shadow), pulling T/B toward 50/50" : ""}
+                      </div>
+                    )}
                   </div>
                 )}
               </div>

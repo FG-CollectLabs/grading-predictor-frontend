@@ -872,6 +872,7 @@ export interface PairRow {
   psa10?: { listing: number; scan: number; error: number };
   outcome?: { grader: string; grade: string; graded_at: string | null; psa10: boolean | null };
   reads?: Record<string, SideRead[]>; geom?: Record<string, PhotoGeom | null>; flags?: string[];
+  scan_geom?: Record<string, PhotoGeom | null>; shape_gap?: Record<string, number>;
   photo_type: PhotoType; photo_type_guessed?: boolean; reviewed_at?: string; reviewed_by?: string; note?: string;
   counted: boolean; outlines_accepted: boolean; held_out?: string;
 }
