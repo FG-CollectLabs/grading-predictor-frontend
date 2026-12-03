@@ -595,7 +595,10 @@ export interface Prediction {
     centering?: Record<string, { listing: number; scan: number; error: number }>;
     psa10?: { listing: number; scan: number; error: number };
   };
-  photo_error?: { source: string; basis: string; pairs: number; sigma_pp: number[]; applied: boolean; note?: string };
+  photo_error?: {
+    source: string; basis: string; pairs: number; sigma_pp: number[]; applied: boolean; note?: string;
+    bias_pp?: number[]; adjusted_off_center?: Record<string, number>; unreviewed?: number; held_out?: number;
+  };
 }
 
 export interface TemplateTask {
@@ -852,4 +855,36 @@ export interface CenteringBandsResponse {
   cards: Record<string, { card_id: number; market_display_key: string | null; bands: CardBands }>;
   defaults: CardBands;
   notes: string[];
+}
+
+// ── Listing vs scan (backend pairs.go) ───────────────────────────────────────
+
+export type PairAxis = "front_lr" | "front_tb" | "back_lr" | "back_tb";
+export type PhotoType = "flatbed_scan" | "phone_photo" | "sleeve" | "toploader" | "other";
+export interface PairErrStat { n: number; bias: number; mae: number; rmse: number; sd: number }
+export interface SideRead { measurement_id: number; placed_by: string; status: string; lr: number; tb: number; flags?: string[]; tags?: string[] }
+export interface PhotoGeom { res_px_per_mm: number; keystone_tb: number; keystone_lr: number; aspect_err: number }
+export interface PairRow {
+  scan_copy_id: number; listing_copy_id: number; source: string; card_id: number; card_name: string; card_number: string;
+  scanned_at: string; status: string;
+  error?: Record<PairAxis, number>; first_error?: Record<PairAxis, number>; auto_error?: Record<PairAxis, number>;
+  listing?: Record<PairAxis, number>; scan?: Record<PairAxis, number>;
+  psa10?: { listing: number; scan: number; error: number };
+  outcome?: { grader: string; grade: string; graded_at: string | null; psa10: boolean | null };
+  reads?: Record<string, SideRead[]>; geom?: Record<string, PhotoGeom | null>; flags?: string[];
+  photo_type: PhotoType; photo_type_guessed?: boolean; reviewed_at?: string; reviewed_by?: string; note?: string;
+  counted: boolean; outlines_accepted: boolean; held_out?: string;
+}
+export interface PairGroup {
+  key: string; n: number; axes: Record<PairAxis, PairErrStat>; first_read?: Record<PairAxis, PairErrStat>;
+  auto?: Record<PairAxis, PairErrStat>; psa10_error?: PairErrStat;
+}
+export interface PairsResp {
+  pairs: PairRow[]; total: number; sources: string[]; summary: PairGroup;
+  by_month: PairGroup[]; by_source: PairGroup[]; by_photo_type: PairGroup[]; by_resolution: PairGroup[]; by_tilt: PairGroup[]; by_shape: PairGroup[];
+  notes: string[];
+}
+export interface PairDetail {
+  pair: PairRow; listing_measurements: CenteringMeasurement[]; scan_measurements: CenteringMeasurement[];
+  newer?: number; older?: number; next_unreviewed?: number;
 }

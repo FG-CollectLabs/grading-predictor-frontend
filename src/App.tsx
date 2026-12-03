@@ -30,7 +30,8 @@ import Completion from "./pages/Completion";
 import AccountButton from "./components/AccountButton";
 import Developer from "./pages/Developer";
 import GraderAnalytics from "./pages/GraderAnalytics";
-import PhotoError from "./pages/PhotoError";
+import ListingVsScan from "./pages/ListingVsScan";
+import PairView from "./pages/PairView";
 
 // Tabs: Analytics (cards and their copies), Pre-grading factory (the pipeline
 // and its review queues), Grader analytics (centering vs grade odds), Developer (architecture).
@@ -138,7 +139,9 @@ export default function App() {
             <Route path="/copies" element={<Copies />} />
             <Route path="/copies/:id" element={<CopyReview />} />
             <Route path="/grader-analytics" element={<GraderAnalytics />} />
-            <Route path="/grader-analytics/photo-error" element={<PhotoError />} />
+            <Route path="/grader-analytics/listing-vs-scan" element={<ListingVsScan />} />
+            <Route path="/grader-analytics/photo-error" element={<Navigate to="/grader-analytics/listing-vs-scan" replace />} />
+            <Route path="/pairs/:id" element={<PairView />} />
             <Route path="/grader-analytics/reports" element={<GraderReportsIndex />} />
             <Route path="/grader-analytics/completion" element={<Completion />} />
             <Route path="/grader-analytics/reports/:scope" element={<GraderReportPage />} />

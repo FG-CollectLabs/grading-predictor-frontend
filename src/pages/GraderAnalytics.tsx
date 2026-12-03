@@ -74,7 +74,7 @@ export default function GraderAnalytics() {
               body: "Per set and rarity (IRs, SIRs…): ding points, what the 9s have, and a card-by-card audit of reviewed copies." },
             { to: "/grader-analytics/completion", kicker: "Progress", title: "Dataset completion",
               body: "How complete each set's and card's graded data is, per grader and grade, and what to do next." },
-            { to: "/grader-analytics/photo-error", kicker: "Accuracy", title: "Listing photos vs in-hand scans",
+            { to: "/grader-analytics/listing-vs-scan", kicker: "Accuracy", title: "Listing photos vs in-hand scans",
               body: "How far measurements from sellers' photos are from the same card scanned in hand." },
           ].map((t) => (
             <Link key={t.to} to={t.to} className="block border border-border rounded-md p-4 bg-surface hover:border-accent/60 hover:bg-accent/5 transition-colors">
