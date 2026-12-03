@@ -1,4 +1,5 @@
 import type {
+  PairsResp, PairDetail, PhotoType,
   BatchDetail, BatchLayout, GraderReport, ReportSet, AuditCopy, AIRush, CompletionResp, InnerMM, Quad, BatchSummary, CenteringAnalytics, CenteringOdds, CardHit, SettingValue, RawFeedback, RawCalibration, ConditionReview, ConditionFindings, ConditionMark,
   Card,
   CardDetail,
@@ -307,6 +308,15 @@ export const api = {
   getPrediction: (copyId: number) => get<Prediction>(`/v1/predict/${copyId}`),
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   inventoryResults: () => get<{ copies: any[]; summary: any[]; notes: string[] }>("/v1/analytics/inventory-results"),
+  listPairs: (q: { since?: string; source?: string; photo_type?: string; reviewed?: "yes" | "no"; counted?: "yes" | "no" } = {}) => {
+    const p = new URLSearchParams(Object.entries(q).filter(([, v]) => v) as [string, string][]);
+    return get<PairsResp>(`/v1/pairs${p.size ? `?${p}` : ""}`);
+  },
+  getPair: (scanCopyId: number) => get<PairDetail>(`/v1/pairs/${scanCopyId}`),
+  putPairReview: (scanCopyId: number, body: { reviewed?: boolean; note?: string; photo_type?: PhotoType | ""; reviewer?: string }) =>
+    send<{ saved: boolean }>("PUT", `/v1/pairs/${scanCopyId}/review`, body),
+  rectifiedUrl: (copyId: number, side: "front" | "back", m?: number) =>
+    `${BASE}/v1/copies/${copyId}/rectified/${side}.jpg${m ? `?m=${m}` : ""}`,
   getPhotoError: () => get<{ groups: { source: string; pairs: number; axes: Record<string, { n: number; bias: number; mae: number; rmse: number }>; corners: { n: number; bias: number; mae: number; rmse: number } | null }[]; recent: { scan_copy_id: number; listing_copy_id: number; source: string; error_pp: Record<string, number>; at: string }[] | null; min_pairs: number; notes: string[] }>("/v1/analytics/photo-error"),
   predict: async (cardId: number, front: File, back: File) => {
     const form = new FormData();
