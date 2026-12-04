@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api } from "../api";
+import AuthImg from "../components/AuthImg";
 import { useAuth } from "../lib/auth";
 import type { PairDetail, PhotoType, SideRead } from "../types";
 import { PHOTO_TYPES, errTone, sign } from "./ListingVsScan";
@@ -79,12 +80,23 @@ export default function PairView() {
             <div className="text-xs font-semibold capitalize">{side}</div>
             <div className="grid gap-3 sm:grid-cols-[1fr_1fr_minmax(14rem,1fr)]">
               <figure className="space-y-1">
-                <img src={api.rectifiedUrl(p.listing_copy_id, side, cur)} alt={`listing ${side}, flattened`} className="w-full rounded border border-border bg-bg" loading="lazy" />
-                <figcaption className="text-[10px] text-muted">listing photo, flattened from {cur ? "the selected read" : "the final read"}</figcaption>
+                <Link to={`/copies/${p.listing_copy_id}`} title="open the listing's pre-grader entry (outline editor, photos, odds)">
+                  <AuthImg src={api.rectifiedUrl(p.listing_copy_id, side, cur)} alt={`listing ${side}, flattened`} className="w-full aspect-[63/88] rounded border border-border bg-bg hover:border-accent" fallback="no listing outline for this side" />
+                </Link>
+                <figcaption className="text-[10px] text-muted flex justify-between gap-2">
+                  <span>listing photo, flattened from {cur ? "the selected read" : "the final read"}</span>
+                  <Link to={`/copies/${p.listing_copy_id}`} className="text-accent hover:underline whitespace-nowrap">pre-grader entry →</Link>
+                </figcaption>
               </figure>
               <figure className="space-y-1">
-                <img src={api.rectifiedUrl(p.scan_copy_id, side)} alt={`scan ${side}, flattened`} className="w-full rounded border border-border bg-bg" loading="lazy" />
-                <figcaption className="text-[10px] text-muted">in-hand scan (the truth)</figcaption>
+                <Link to={`/copies/${p.scan_copy_id}`} title="open the scan's pre-grader entry">
+                  <AuthImg src={api.rectifiedUrl(p.scan_copy_id, side)} alt={`scan ${side}, flattened`} className="w-full aspect-[63/88] rounded border border-border bg-bg hover:border-accent"
+                    fallback={session ? "no scan outline for this side" : "sign in to see the scan (in-hand scans are private)"} />
+                </Link>
+                <figcaption className="text-[10px] text-muted flex justify-between gap-2">
+                  <span>in-hand scan (the truth)</span>
+                  <Link to={`/copies/${p.scan_copy_id}`} className="text-accent hover:underline whitespace-nowrap">pre-grader entry →</Link>
+                </figcaption>
               </figure>
               <div className="space-y-2 text-xs">
                 <table className="w-full">
