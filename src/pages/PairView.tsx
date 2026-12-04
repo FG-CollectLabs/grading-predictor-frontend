@@ -134,7 +134,7 @@ export default function PairView() {
                     {p.shape_gap?.[side] != null && (
                       <div className={Math.abs(p.shape_gap[side]) >= 1 ? "text-yellow" : ""}>
                         listing outline {p.shape_gap[side] > 0 ? "taller" : "shorter"} than the scan's by {Math.abs(p.shape_gap[side]).toFixed(1)}%
-                        {p.shape_gap[side] >= 1 ? ": top/bottom edges likely past the cut (sleeve, shadow), pulling T/B toward 50/50" : ""}
+                        {p.shape_gap[side] >= 1 ? ": the photo is probably stretched (check the card edge on the photo; if the outline sits on it, the outline is fine and this photo source just reads off). Re-outline only if sleeve or shadow is inside the outline." : ""}
                       </div>
                     )}
                   </div>

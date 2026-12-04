@@ -54,7 +54,7 @@ const BREAKDOWNS: [keyof PairsResp, string, string][] = [
   ["by_photo_type", "Photo type", "Your tag, else a guess (sharp and square-on = flatbed scan)."],
   ["by_resolution", "Resolution", "Card width in photo pixels ÷ 63 mm. Low resolution blurs the border lines."],
   ["by_tilt", "Camera tilt", "Keystone of the listing outline. Flattening removes a flat card's tilt, so a pattern here points to something else (a bowed card, corners placed off)."],
-  ["by_shape", "Outline shape", "Listing outline height/width minus the scan's (front). Taller = top/bottom edges placed past the cut (a sleeve, a shadow): both borders look thicker, so T/B looks better centered than it is."],
+  ["by_shape", "Outline shape", "Listing outline height/width minus the scan's (front). Taller usually means a stretched photo (the card shows taller than 63×88, outline still on the card edge), so it marks a photo source to trust less. Only re-outline if you can see sleeve or shadow inside the outline."],
 ];
 
 export default function ListingVsScan() {
