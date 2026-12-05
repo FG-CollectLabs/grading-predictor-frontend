@@ -284,7 +284,7 @@ function Centering() {
         </div>
       </Section>
       <Section title="Other games"
-        lead="Riftbound's chase cards are borderless: there's no inner border, so centering is the shift of a thin gold frame at a fixed distance from the cut, registered against the card's catalog render (vision/centering/riftbound.py, preliminary, not wired in yet)." />
+        lead="Riftbound (vision/centering/riftbound.py). Fronts: the card's active frame template when it has one; otherwise the photo is registered to the card's TCGplayer render (1000 px, a perfect cut) and the gold frame's nominal gaps are mapped across (rule centre 3.52 mm from the left and right cuts, 3.56 from the top, 5.39 from the bottom; ~100 renders, Dec 5). Centering is the frame's shift from nominal, read as a ratio that is 50/50 for a perfect cut. Without a render the frame is searched by colour, which almost never finds it, so those fronts stay unmeasurable. Backs: one design for every card (a gold rectangle ~3.3 mm in at the sides, ~3.0 mm at top and bottom); never matched against a Pokémon back. Until there's a Riftbound back template (key riftbound:en) the back isn't read (riftbound_back_unsupported). Odds: front only, on the Pokémon grade model's grader-wide curves (no Riftbound copies in the training data yet, so no card, set or era groups), the back assumed centered; /v1/predict answers ready with front_only: true and the back null. The card's PSA gem rate sets the level when GemRate has it. Riftbound photos have their own engine version (0.7.3-rb2): changing the Riftbound engine re-measures them without touching Pokémon." />
     </div>
   );
 }
