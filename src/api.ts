@@ -1,4 +1,5 @@
 import type {
+  ProfileApplyResult,
   PairsResp, PairDetail, PhotoType,
   BatchDetail, BatchLayout, GraderReport, ReportSet, AuditCopy, AIRush, CompletionResp, InnerMM, Quad, BatchSummary, CenteringAnalytics, CenteringOdds, CardHit, SettingValue, RawFeedback, RawCalibration, ConditionReview, ConditionFindings, ConditionMark,
   Card,
@@ -422,6 +423,9 @@ export const api = {
   putProfile: (body: { id?: number; game: string; name: string; label?: string; ties: string[]; card_ids: number[]; rarities: string[]; set_codes: string[]; by?: string }) =>
     send<LayoutProfile>("PUT", `/v1/layout-profiles`, body),
   deleteProfile: (id: number) => send<{ deleted: boolean }>("DELETE", `/v1/layout-profiles/${id}`),
+  /** draft frame templates (catalog render as reference, the pooled nominal) for every card the profile covers */
+  applyProfile: (id: number, body: { set_codes?: string[]; rarities?: string[]; card_ids?: number[]; copies_per_card?: number; replace_drafts?: boolean; dry_run?: boolean; by?: string }) =>
+    post<ProfileApplyResult>(`/v1/layout-profiles/${id}/apply`, body),
   listAnnotations: (cardId: number) => get<{ annotations: TemplateAnnotation[] }>(`/v1/templates/front/${cardId}/annotations`),
   putAnnotation: (cardId: number, copyId: number, body: { image_id: number; outer_quad: Quad; gaps_mm: InnerMM; by?: string }) =>
     send<{ saved: boolean }>("PUT", `/v1/templates/front/${cardId}/annotations/${copyId}`, body),

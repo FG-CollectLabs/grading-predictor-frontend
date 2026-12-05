@@ -5,7 +5,7 @@ import { api, imageUrl } from "../api";
 import AuthImg from "../components/AuthImg";
 import CenteringEditor, { warp } from "../components/CenteringEditor";
 import { currentSession } from "../lib/auth";
-import type { LayoutProfile, BorderlessCard, CardDetail, CardTemplate, CenteringMeasurement, CertRow, Quad, TemplateAnnotation, TemplateSides } from "../types";
+import type { LayoutProfile, ProfileApplyResult, BorderlessCard, CardDetail, CardTemplate, CenteringMeasurement, CertRow, Quad, TemplateAnnotation, TemplateSides } from "../types";
 
 // Frame templates: a card's frame of reference for designs without a printed
 // border. Pick a reference copy and confirm its cut, place four lines on the
@@ -743,6 +743,7 @@ function ProfilePanel({ card, cardId, ties, label, profileId, onUse, onClear }: 
             })}</tbody>
           </table>
           <div className="text-muted">Amber: more than 0.2 mm from the pool. A card that's off on bottom − top probably isn't the same layout.</div>
+          <ApplyProfile profile={current} onDone={load} />
         </>
       ) : (
         <div className="space-y-2">
@@ -765,6 +766,68 @@ function ProfilePanel({ card, cardId, ties, label, profileId, onUse, onClear }: 
             <span className="text-muted">sets</span>
             <input value={sets} onChange={(e) => setSets(e.target.value)} className="bg-bg border border-border rounded px-1 w-24" />
             <button disabled={!name.trim()} onClick={create} className="text-accent hover:underline disabled:opacity-40">save profile</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Apply a profile to every card it covers: a draft frame template per card
+// with its catalog render as the reference and the pooled nominal, checked
+// on a few PSA 10s. Drafts measure nothing until activated one by one.
+// Riftbound defaults: the main sets' gold-frame rarities (2026-12 evaluation:
+// one layout across them; promos differ and stay per card).
+const RB_APPLY_SETS = "ogn, sfd, unl, ven, rad";
+const RB_APPLY_RARITIES = "Alternate Art, Overnumbered, Signature, Special Art, Ultimate";
+
+function ApplyProfile({ profile, onDone }: { profile: LayoutProfile; onDone: () => void }) {
+  const rb = profile.game === "riftbound";
+  const [sets, setSets] = useState(rb ? RB_APPLY_SETS : profile.set_codes.join(", "));
+  const [rars, setRars] = useState(rb ? RB_APPLY_RARITIES : profile.rarities.join(", "));
+  const [replace, setReplace] = useState(false);
+  const [res, setRes] = useState<ProfileApplyResult | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const list = (v: string) => v.split(",").map((x) => x.trim()).filter(Boolean);
+  const run = async (dry: boolean) => {
+    setBusy(true); setErr(null);
+    try {
+      setRes(await api.applyProfile(profile.id, { set_codes: list(sets), rarities: list(rars), replace_drafts: replace, dry_run: dry, by: currentSession()?.email }));
+      if (!dry) onDone();
+    } catch (e) { setErr(String(e)); } finally { setBusy(false); }
+  };
+  const reasons = res ? res.skipped.reduce<Record<string, number>>((m, c) => ({ ...m, [c.reason ?? "?"]: (m[c.reason ?? "?"] ?? 0) + 1 }), {}) : {};
+  const LABEL: Record<string, string> = { active_template: "already active", has_template: "already has a draft", no_catalog_image: "no catalog image" };
+  return (
+    <div className="rounded border border-border p-2 space-y-1.5">
+      <div className="font-semibold">Apply to every card of this layout</div>
+      <div className="text-muted">A draft template per card: its catalog image as the reference (a perfect cut), this profile&apos;s pooled nominal and symmetry, checked on up to 5 PSA 10s. Nothing measures with a draft until you activate it.</div>
+      <div className="flex flex-wrap items-center gap-1">
+        <span className="text-muted">sets</span>
+        <input value={sets} onChange={(e) => setSets(e.target.value)} className="bg-bg border border-border rounded px-1 w-40" />
+        <span className="text-muted">rarities</span>
+        <input value={rars} onChange={(e) => setRars(e.target.value)} className="bg-bg border border-border rounded px-1 w-80" />
+        <label className="flex items-center gap-1 text-muted"><input type="checkbox" checked={replace} onChange={(e) => setReplace(e.target.checked)} />redo drafts</label>
+        <button disabled={busy} onClick={() => run(true)} className="text-accent hover:underline disabled:opacity-40">preview</button>
+        {res?.dry_run && res.defined.length > 0 && (
+          <button disabled={busy} onClick={() => run(false)} className="rounded bg-accent/20 px-2 text-accent hover:bg-accent/30 disabled:opacity-40">
+            create {res.defined.length} draft templates</button>
+        )}
+      </div>
+      {err && <div className="text-red-400 break-all">{err}</div>}
+      {res && (
+        <div className="space-y-1">
+          <div>{res.dry_run ? "Would create" : "Created"} <span className="text-accent">{res.defined.length}</span> draft templates
+            {Object.entries(reasons).map(([k, n]) => <span key={k} className="text-muted"> · {n} skipped ({LABEL[k] ?? k})</span>)}
+            {!res.dry_run && <span className="text-muted"> · the worker builds them over the next minutes; review each under Draft in the coverage list</span>}</div>
+          <div className="max-h-40 overflow-y-auto text-muted">
+            {res.defined.map((c) => (
+              <span key={c.card_id} className="mr-3 whitespace-nowrap">
+                <Link to={`?card=${c.card_id}`} className="hover:text-accent">{c.card_name}</Link> {c.set_code.toUpperCase()} #{c.card_number}
+                {(c.validation_copy_ids?.length ?? 0) === 0 && <span className="text-amber-300"> (no photos to check)</span>}
+              </span>
+            ))}
           </div>
         </div>
       )}
