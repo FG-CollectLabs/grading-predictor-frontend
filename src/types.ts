@@ -820,6 +820,25 @@ export interface TemplateAnnotation {
   card_id: number; copy_id: number; image_id: number; outer_quad: Quad; gaps_mm: TemplateSides; created_by: string; updated_at: string;
 }
 export interface ProfileStats { marks: number; lr_total_mm: number; tb_total_mm: number; nominal_mm: TemplateSides; bottom_minus_top_mm: number }
+export interface ProfileApplyCard {
+  card_id: number;
+  card_name: string;
+  card_number: string;
+  set_code: string;
+  rarity: string | null;
+  validation_copy_ids?: number[];
+  reason?: "active_template" | "has_template" | "no_catalog_image";
+}
+
+export interface ProfileApplyResult {
+  profile_id: number;
+  nominal_mm: Record<string, number>;
+  ties: string[];
+  defined: ProfileApplyCard[];
+  skipped: ProfileApplyCard[];
+  dry_run: boolean;
+}
+
 export interface LayoutProfile {
   id: number; game: string; name: string; label: string | null; ties: string[]; card_ids: number[]; rarities: string[]; set_codes: string[];
   created_by: string; updated_at: string; pooled: ProfileStats | null; relation?: "member" | "suggested";
