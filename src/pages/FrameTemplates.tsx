@@ -779,7 +779,8 @@ function ProfilePanel({ card, cardId, ties, label, profileId, onUse, onClear }: 
 // Riftbound defaults: the main sets' gold-frame rarities (2026-12 evaluation:
 // one layout across them; promos differ and stay per card).
 const RB_APPLY_SETS = "ogn, sfd, unl, ven, rad";
-const RB_APPLY_RARITIES = "Alternate Art, Overnumbered, Signature, Special Art, Ultimate";
+// Ultimates left out: a different box (Baron Nashor marks disagreed by over 1 mm); per card.
+const RB_APPLY_RARITIES = "Alternate Art, Overnumbered, Signature, Special Art";
 
 function ApplyProfile({ profile, onDone }: { profile: LayoutProfile; onDone: () => void }) {
   const rb = profile.game === "riftbound";
