@@ -43,6 +43,9 @@ export function BatchScans() {
           Every card gets its front and back centering, a PSA 10 centering verdict and the odds of a 10 for an average card.
           Nothing is tracked until you pre-grade a card: then you pick which card it is and it becomes an in-hand scan copy
           with its own odds.
+          Already-graded slabs (PSA cert-page photos, someone else's submission)? Use{" "}
+          <Link to="/intake/by-cert" className="text-accent hover:underline">graded copies by cert</Link> instead: they keep their real
+          grade and get the full pre-grade.
         </p>
       </div>
       <NewBatch />

@@ -5,6 +5,7 @@ import CardList from "./pages/CardList";
 import CardDetail from "./pages/CardDetail";
 import CertView from "./pages/CertView";
 import Intake from "./pages/Intake";
+import IntakeByCert from "./pages/IntakeByCert";
 import Copies from "./pages/Copies";
 import CopyReview from "./pages/CopyReview";
 
@@ -117,6 +118,7 @@ export default function App() {
             {/* adding a copy now starts from its card's page */}
             <Route path="/certs/new" element={<Navigate to="/" replace />} />
             <Route path="/intake" element={<Intake />} />
+            <Route path="/intake/by-cert" element={<IntakeByCert />} />
             {/* a copy's page is the factory review (validate / adjust each step) */}
             <Route path="/certs/:id" element={<CertRedirect />} />
             <Route path="/certs/:id/legacy" element={<CertView />} />
