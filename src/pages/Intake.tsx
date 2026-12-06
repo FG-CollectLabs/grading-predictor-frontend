@@ -8,7 +8,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import type { Card, CardDetail, CopiesSummary, CopySource, GradeLabel } from "../types";
 
-type Grader = "PSA" | "CGC" | "BGS" | "TAG" | "SGC" | "PCG" | "Raw";
+export type Grader = "PSA" | "CGC" | "BGS" | "TAG" | "SGC" | "PCG" | "Raw";
 
 interface GradeOption {
   key: string;
@@ -19,7 +19,7 @@ interface GradeOption {
 
 const HALF_DOWN = [9.5, 9, 8.5, 8, 7.5, 7, 6.5, 6, 5.5, 5, 4.5, 4, 3.5, 3, 2.5, 2, 1.5, 1];
 
-function options(grader: Grader): GradeOption[] {
+export function options(grader: Grader): GradeOption[] {
   const plain = (g: number): GradeOption => ({ key: `${g}`, label: `${g}`, grade: g, gradeLabel: null });
   switch (grader) {
     case "PSA": // PSA has half grades below 9 but no 9.5
@@ -50,7 +50,7 @@ function options(grader: Grader): GradeOption[] {
   }
 }
 
-const SOURCES: Array<{ value: CopySource; label: string }> = [
+export const SOURCES: Array<{ value: CopySource; label: string }> = [
   { value: "ebay", label: "eBay" },
   { value: "fanatics", label: "Fanatics" },
   { value: "owned", label: "Our slab" },
