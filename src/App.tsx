@@ -18,6 +18,7 @@ import TemplatesHome, { TemplatesSet } from "./pages/TemplatesHome";
 import { FactoryShell } from "./components/FactoryNav";
 import Scans from "./pages/Scans";
 import { BatchScans, BatchView } from "./pages/BatchScans";
+import QuickScan from "./pages/QuickScan";
 import RawCopies from "./pages/RawCopies";
 import AutoActions from "./pages/AutoActions";
 import ReviewPriority from "./pages/ReviewPriority";
@@ -133,6 +134,7 @@ export default function App() {
             <Route path="/factory/templates" element={<KeepQuery to="/templates/queue" />} />
             <Route path="/factory/templates/frame" element={<KeepQuery to="/templates/frame" />} />
             <Route path="/factory/scans" element={<FactoryShell><Scans /></FactoryShell>} />
+            <Route path="/factory/quick" element={<FactoryShell><QuickScan /></FactoryShell>} />
             <Route path="/factory/batch" element={<FactoryShell><BatchScans /></FactoryShell>} />
             <Route path="/factory/batch/:id" element={<FactoryShell><BatchView /></FactoryShell>} />
             <Route path="/factory/raw" element={<FactoryShell><RawCopies /></FactoryShell>} />

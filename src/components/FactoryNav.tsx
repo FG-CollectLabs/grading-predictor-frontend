@@ -7,6 +7,7 @@ const ITEMS: { to: string; label: string; hint: string }[] = [
   { to: "/factory/priority", label: "Review next", hint: "the copies where a review does the most" },
   { to: "/factory/history", label: "My reviews", hint: "what you've validated or adjusted" },
   { to: "/factory/raw", label: "Raw copies", hint: "raw cards from the tracker" },
+  { to: "/factory/quick", label: "Quick scan", hint: "drop listing photos straight off the web" },
   { to: "/factory/batch", label: "Batch scans", hint: "flatbed sheets of loose cards" },
   { to: "/factory/scans", label: "Pull scans", hint: "copies waiting on the grader's scans" },
   { to: "/factory/auto", label: "Automatic decisions", hint: "what the machines passed on their own" },

@@ -281,7 +281,9 @@ export const api = {
     if (!res.ok) throw apiError(res.status, await res.json().catch(() => ({})), `DELETE batch: ${res.status}`);
   },
   // one file per request (Cloudflare refuses bodies over 100 MB); progress 0..1
-  uploadBatchFile: (id: number, file: File, side: string, onProgress: (f: number) => void) =>
+  /** Quick scan: the API downloads a photo dragged off a web page (its URL). */
+  addBatchURL: (id: number, url: string, side = "auto") => post<unknown>(`/v1/batch-scans/${id}/url`, { url, side }),
+  uploadBatchFile: (id: number, file: File, side: string, onProgress: (f: number) => void, source?: "photo") =>
     bearer().then((t) => new Promise<void>((resolve, reject) => {
       const x = new XMLHttpRequest();
       x.open("POST", `${BASE}/v1/batch-scans/${id}/files`);
@@ -296,6 +298,7 @@ export const api = {
       x.onerror = () => reject(new Error("upload failed (network)"));
       const form = new FormData();
       form.append("side", side);
+      if (source) form.append("source", source);
       form.append("file", file);
       x.send(form);
     })),
