@@ -674,7 +674,7 @@ export interface ConditionMark {
 }
 
 // ── batch scans (many loose cards per flatbed sheet) ──
-export interface BatchFile { path: string; name: string; kind: "pdf" | "image"; side: string; bytes: number }
+export interface BatchFile { path: string; name: string; kind: "pdf" | "image"; side: string; bytes: number; source?: "photo"; url?: string }
 export interface BatchSummary {
   id: number; name: string; status: "uploading" | "pending" | "processing" | "ready" | "failed";
   set_code: string | null; files: BatchFile[]; progress: { pages?: number; sheets?: number; cards_measured?: number } | null;
