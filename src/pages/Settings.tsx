@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { api, checkToken, cleanToken, getToken, setToken } from "../api";
 import AccountButton from "../components/AccountButton";
 import { useAuth } from "../lib/auth";
-import type { Setting, SettingValue } from "../types";
+import type { Setting, SettingChange, SettingValue } from "../types";
 
 // Operating settings (backend internal/predictor/settings.go): AI job sizes,
 // the per-card cap, photo storage limits, housekeeping. Edits take effect on
@@ -13,7 +13,7 @@ type Draft = Record<string, SettingValue | null>; // null = back to default
 const same = (a: SettingValue | null, b: SettingValue | null) => JSON.stringify(a) === JSON.stringify(b);
 
 const GROUP_NOTE: Record<string, string> = {
-  "AI jobs": "Hourly jobs on agent2 (tools/cert_reader.py). One AI look answers card, grade and cert together. Read at the start of each run.",
+  "AI jobs": "Jobs for the FGL AI worker pool (three Claude subscriptions, shared with the other apps), queued hourly by grading-ai-jobs on 109. Mode paused: nothing new is queued and queued jobs are dropped before a worker takes them (claimed ones finish); the copies wait in their station's queue for you instead. \"All AI jobs: paused\" overrides every purpose. Changes apply within 30 s and are logged below.",
   Dataset: "Which listings become copies we process.",
   "Photo storage": "Read by the photo triage worker and the daily cleanup.",
 };
@@ -37,6 +37,7 @@ export default function Settings() {
 
   const invalid = (s: Setting, v: SettingValue | null) =>
     v === null || s.kind === "bool" ? null
+      : s.kind === "enum" ? ((s.options ?? []).includes(v as string) ? null : (s.options ?? []).join(" or "))
       : s.kind === "ids" ? (Array.isArray(v) && v.every((x) => Number.isInteger(x) && x > 0) && v.length <= s.max ? null : `card ids (up to ${s.max})`)
       : Number.isNaN(v as number) ? "a number"
       : (v as number) < s.min || (v as number) > s.max ? `${s.min}–${s.max}`
@@ -77,6 +78,7 @@ export default function Settings() {
         <section key={group} className="bg-surface border border-border rounded-md p-4">
           <h2 className="text-sm font-semibold">{group}</h2>
           {GROUP_NOTE[group] && <div className="text-[10px] text-muted mb-3">{GROUP_NOTE[group]}</div>}
+          {group === "AI jobs" && <AIPausedBanner items={items} />}
           <div className="divide-y divide-[#1c2128]">
             {list.map((s) => {
               const has = s.key in draft;
@@ -104,7 +106,12 @@ export default function Settings() {
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
-                    {s.kind === "bool" ? (
+                    {s.kind === "enum" ? (
+                      <select value={String(shown)} onChange={(e) => set(e.target.value)}
+                        className={`bg-bg border rounded px-2 py-1 text-xs ${shown === "paused" ? "border-orange-400 text-orange-400" : "border-border"}`}>
+                        {(s.options ?? []).map((o) => <option key={o} value={o}>{o}</option>)}
+                      </select>
+                    ) : s.kind === "bool" ? (
                       <label className="flex items-center gap-1 text-xs cursor-pointer">
                         <input type="checkbox" checked={Boolean(shown)} onChange={(e) => set(e.target.checked)} />
                         {shown ? "on" : "off"}
@@ -139,6 +146,7 @@ export default function Settings() {
               );
             })}
           </div>
+          {group === "AI jobs" && <ChangeLog prefix="ai." stamp={items} />}
         </section>
       ))}
 
@@ -157,6 +165,39 @@ export default function Settings() {
         {saved && !dirty.length && <span className="text-xs text-green">{saved}</span>}
       </div>
     </div>
+  );
+}
+
+// which AI purposes are paused now (as saved)
+function AIPausedBanner({ items }: { items: Setting[] }) {
+  const all = items.find((s) => s.key === "ai.mode")?.value === "paused";
+  const paused = items.filter((s) => s.key !== "ai.mode" && s.key.endsWith(".mode") && (all || s.value === "paused"))
+    .map((s) => s.label.replace(/: mode$/, ""));
+  if (!paused.length) return null;
+  return (
+    <div className="mb-3 rounded border border-orange-400/50 bg-orange-500/5 px-2 py-1.5 text-[11px] text-orange-400">
+      AI paused{all ? " (all AI jobs)" : ""}: {paused.join(" · ")}. Those copies wait in their station's queue for a person.
+    </div>
+  );
+}
+
+// recent changes to these settings (admin): who changed what, when
+function ChangeLog({ prefix, stamp }: { prefix: string; stamp: unknown }) {
+  const [rows, setRows] = useState<SettingChange[] | null>(null);
+  useEffect(() => {
+    api.getSettingsLog(prefix, 15).then((r) => setRows(r.changes)).catch(() => setRows(null));
+  }, [prefix, stamp]);
+  if (!rows?.length) return null;
+  const fmt = (v: SettingValue | null) => (v === null ? "default" : JSON.stringify(v).replace(/"/g, ""));
+  return (
+    <details className="mt-3 text-[10px] text-muted">
+      <summary className="cursor-pointer">recent changes ({rows.length})</summary>
+      <div className="mt-1 space-y-0.5 font-mono">
+        {rows.map((c, i) => (
+          <div key={i}>{new Date(c.at).toLocaleString()} · {c.key}: {fmt(c.old)} → {fmt(c.new)}{c.by ? ` · ${c.by}` : ""}</div>
+        ))}
+      </div>
+    </details>
   );
 }
 

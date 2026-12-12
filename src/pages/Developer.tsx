@@ -130,9 +130,10 @@ function Overview() {
             "outer edge, corners, inner border or template, ratios",
             "corner and edge readings; batch scan sheets",
           ]} />
-          <B tone="ai" title="AI jobs" where="tools/cert_reader.py · hourly cron on agent2 · Claude Haiku" lines={[
+          <B tone="ai" title="AI jobs" where="vision/aijobs (grading-ai-jobs on 109) → FGL worker pool · Claude Haiku" lines={[
             "label check (card, grader, grade, cert), photo picker",
-            "corner & edge judgement on close-ups",
+            "corner & edge judgement, outline check",
+            "pause per purpose: Settings › AI jobs",
           ]} />
         </div>
         <Arrow label="reads / writes" />
@@ -179,16 +180,16 @@ const STEPS: { n: string; title: string; who: Who[]; what: string; out: string; 
   { n: "2", title: "Photo triage", who: ["engine"], code: "vision/triage",
     what: "Each photo is matched to the card's catalog image and to a card back (English and Japanese backs differ) with SIFT + RANSAC. The match says whether the whole card is in frame and which side it is; the best front and back are picked and downloaded. QR codes and barcodes on the slab give the cert.",
     out: "cert_images (front / back), copy_triage" },
-  { n: "3", title: "AI label check", who: ["ai"], code: "tools/cert_reader.py (card, grade, cert tasks) → cert_ai.go, auto_triage.go",
+  { n: "3", title: "AI label check", who: ["ai"], code: "vision/aijobs (label_check) → cert_ai.go, auto_triage.go",
     what: "Claude looks at all the listing's photos: is it this card (and language), which grader / grade / label is on the slab, the cert number, BGS / CGC subgrades, whether the chosen photos show the whole card. The API acts on confident answers: no slab → removed, wrong card → removed, grade differs → corrected to the slab, unreadable → removed. A person's review always wins.",
     out: "copy_triage.detail.ai_label, auto actions (audited)" },
-  { n: "4", title: "AI photo picker", who: ["ai"], code: "tools/cert_reader.py (photos task) → photo_ai.go",
+  { n: "4", title: "AI photo picker", who: ["ai"], code: "vision/aijobs (photo_pick) → photo_ai.go",
     what: "Where the matcher couldn't pick a full front or back, the AI picks from all listing photos, or says none is usable (the copy then needs the grader's scans pulled, or is removed).",
     out: "triage picks" },
   { n: "5", title: "Centering", who: ["engine", "person"], code: "vision/centering (pipeline.py, geometry.py, corners.py, template.py)",
     what: "Outer edge, pixel-level corners, inner border (or a card template), left/right and top/bottom ratios with a ± error, and flags when unsure. Flagged sides go to a person. Details in the next tab.",
     out: "centering_measurements (append-only, versioned)" },
-  { n: "6", title: "Corners & edges", who: ["engine", "ai", "person"], code: "vision/centering/corners.py, edges.py · cert_reader.py (condition task) → condition.go",
+  { n: "6", title: "Corners & edges", who: ["engine", "ai", "person"], code: "vision/centering/corners.py, edges.py · vision/aijobs (condition_check) → condition.go",
     what: "The engine reads each corner (off-round from a quarter circle, whitening) and each edge (straightness, nicks, whitening). The AI then judges the zoomed inspection sheets with those readings: whitening, soft corner, ding, foil chip, rough cut, dent… with severity. Unsure or dirty → a person.",
     out: "condition_reviews" },
   { n: "7", title: "Review (stations)", who: ["person"], code: "stations.go, review_steps, frontend Copy review",
@@ -399,7 +400,7 @@ const HOSTS: [string, string, string][] = [
   ["proxmox2 · LXC 102 pg-slab-cracker (192.168.86.183)", "Postgres grading_predictor", "4 GB / 4 cores, 40 GB disk (grown from 15 GB after it filled on 2026-11-15). Database ~2.2 GB; journald capped at 200 MB."],
   ["proxmox3 (192.168.86.92) · LXC 109 fg-market-app (192.168.86.199)", "grading API :8084, grading-vision, grading-centering; market tracker API :8080 + worker; GitHub runners", "Runners: fg-grading-lxc109 (grading deploys + centering eval), fg-market-lxc109 (ingests), fg-market-lxc109-deploy. Env: /opt/grading-predictor/runtime.env."],
   ["proxmox3 · LXC 106 pg-market-tracker", "Postgres market_tracker", "The tracker's database (separate app)."],
-  ["proxmox4 · LXC 116 agent2 (192.168.86.241)", "AI jobs (hourly cron), usage collector", "cert_reader.py per task from an auto-pulled checkout; claude -p --no-session-persistence (photos would fill the disk otherwise); one run per task at a time (lock)."],
+  ["claude-workernode-1/2/3 (192.168.86.219, .222, .221)", "FGL AI worker pool", "Claims this app's AI jobs over the LAN (worker token + allowlist), runs Claude with only the Read tool on the job's images, posts the JSON answer. Shared with the other apps; one Claude subscription each."],
   ["agent1 (192.168.86.240)", "agent worker, usage collector", "Market tracker agent jobs; AI cost collection."],
   ["Synology NAS (192.168.86.162)", "photos", "/volume1/grading-photos via NFS on proxmox3, bind-mounted into LXC 109 as /data/images; 200 GB quota."],
   ["GitHub Pages + Cloudflare", "this site; TLS / proxy for the APIs", "Site built to the gh-pages branch on merge. Cloudflare caps request bodies at 100 MB (batch uploads go one file at a time)."],
@@ -424,7 +425,7 @@ function Infra() {
           <div><b className="text-[#e6edf3]">Migrations first:</b> a PR with a migration gets a paste-ready command, run on LXC 102 as postgres before merging (no goose table; SQL is idempotent).</div>
           <div><b className="text-[#e6edf3]">Backend + workers:</b> merge to master → "Test &amp; deploy" on the self-hosted runner on LXC 109 builds the API and vision images and restarts the three containers. PRs touching vision/centering also run "Centering eval" against the golden set.</div>
           <div><b className="text-[#e6edf3]">Frontend:</b> merge to master → build pushed to the gh-pages branch, Pages serves it.</div>
-          <div><b className="text-[#e6edf3]">AI jobs:</b> agent2's crons git-pull the backend checkout before each run; settings (on/off, copies per run) live on the Settings page.</div>
+          <div><b className="text-[#e6edf3]">AI jobs:</b> grading-ai-jobs (deployed with the backend) queues them hourly for the worker pool and applies the answers. Settings › AI jobs: mode (run / paused, plus an all-AI switch), daily cap and copies per run per purpose, every change logged.</div>
         </div>
       </Section>
       <Section title="Auth">

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api";
-import type { FactoryStats, IngestStatus, StationId, StationStats } from "../types";
+import type { AIPurposeMode, FactoryStats, IngestStatus, StationId, StationStats } from "../types";
 
 // The pre-grading factory: how a graded copy moves from a marketplace listing
 // to a centering measurement, with live counts per stage, links into each
@@ -14,13 +14,14 @@ export default function Factory() {
   const [status, setStatus] = useState<IngestStatus | null>(null);
   const [stations, setStations] = useState<StationStats[] | null>(null);
   const [stationsAsOf, setStationsAsOf] = useState<string | null>(null);
+  const [aiModes, setAIModes] = useState<AIPurposeMode[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
   useEffect(() => {
     const load = () =>
       Promise.all([api.getFactory(), api.getIngestStatus(), api.getStations()])
-        .then(([f, s, st]) => { setStats(f); setStatus(s); setStations(st.stations); setStationsAsOf(st.as_of ?? null); setError(null); })
+        .then(([f, s, st]) => { setStats(f); setStatus(s); setStations(st.stations); setStationsAsOf(st.as_of ?? null); setAIModes(st.ai_purposes ?? []); setError(null); })
         .catch((e: unknown) => setError(String(e)));
     load();
     const t = setInterval(load, 60000);
@@ -34,6 +35,7 @@ export default function Factory() {
       const [st, s] = await Promise.all([api.getStations(true), api.getIngestStatus()]);
       setStations(st.stations);
       setStationsAsOf(st.as_of ?? null);
+      setAIModes(st.ai_purposes ?? []);
       setStatus(s);
       setError(null);
     } catch (e) {
@@ -53,6 +55,12 @@ export default function Factory() {
 
   return (
     <div className="space-y-6">
+      {aiModes.some((m) => m.mode === "paused") && (
+        <Link to="/settings" className="block rounded border border-orange-400/50 bg-orange-500/5 px-3 py-2 text-xs text-orange-400 hover:brightness-125">
+          AI paused: {aiModes.filter((m) => m.mode === "paused").map((m) => m.label).join(" · ")}.
+          {" "}Their copies wait in each station's queue for you (open "in the machine" to review them). Settings › AI jobs →
+        </Link>
+      )}
       <div className="flex flex-wrap items-baseline gap-3">
         <h1 className="text-lg font-semibold">Pre-grading factory</h1>
         <span className="text-xs text-muted">
@@ -158,7 +166,9 @@ function Machine({ s, n0, power, worker }: { s?: StationStats; n0: string; power
       <div className="flex items-baseline gap-2">
         <span className="font-mono text-[10px] text-accent">{n0}</span>
         <span className="text-sm font-semibold">{s.label}</span>
-        <span className={`ml-auto text-[10px] ${worker ? "text-orange-400" : "text-green"}`} title={worker || "running"}>● {worker ? "paused" : "running"}</span>
+        {s.ai_paused
+          ? <Link to="/settings" className="ml-auto text-[10px] text-orange-400" title="the AI check is paused on Settings › AI jobs">● AI paused</Link>
+          : <span className={`ml-auto text-[10px] ${worker ? "text-orange-400" : "text-green"}`} title={worker || "running"}>● {worker ? "paused" : "running"}</span>}
       </div>
       <div className="text-[10px] text-muted leading-snug">{power}</div>
 
@@ -172,6 +182,13 @@ function Machine({ s, n0, power, worker }: { s?: StationStats; n0: string; power
           +{rate(s.added_per_day)}/day in · {rate(s.processed_per_day)}/day done{eta != null ? ` · clears in ~${eta < 1 ? "<1" : Math.round(eta)} day${eta >= 1.5 ? "s" : ""}` : ""}
         </div>
         {(st.upstream ?? 0) > 0 && <div className="text-[10px] text-muted">{n(st.upstream)} waiting at earlier machines</div>}
+        {s.ai_paused && (
+          <div className="text-[10px] text-orange-400">
+            {s.id === "front" || s.id === "back"
+              ? "AI outline check paused: outlines go to review on the engine's own flags"
+              : "AI check paused: these wait for you; open the list to review them"}
+          </div>
+        )}
       </Link>
 
       {/* output bins */}

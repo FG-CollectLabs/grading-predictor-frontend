@@ -496,7 +496,18 @@ export interface StationStats {
   added_per_day: number;
   processed_per_day: number;
   reviewed_per_day: number;
+  /** the AI check that empties this station's queue is paused (Settings › AI jobs) */
+  ai_paused?: boolean;
+  ai_purpose?: string;
 }
+
+// AI job modes (backend ai_modes.go): which purposes may use the worker pool
+export interface AIPurposeMode {
+  purpose: string; task: string; check: string; label: string; fallback: string;
+  default_per_run: number; default_cap: number;
+  mode: "run" | "paused"; own_mode: "run" | "paused"; daily_cap: number;
+}
+export interface SettingChange { key: string; old: SettingValue | null; new: SettingValue | null; by: string | null; at: string }
 
 // ── Reference (stock) images ─────────────────────────────────────────────────
 
@@ -635,9 +646,9 @@ export interface InfraCapacity {
   steady_bytes_per_day: number; days: InfraCapacityDay[];
 }
 
-export type SettingValue = number | boolean | number[];
+export type SettingValue = number | boolean | number[] | string;
 export interface Setting {
-  key: string; group: string; label: string; help: string; kind: "int" | "float" | "bool" | "ids"; unit?: string;
+  key: string; group: string; label: string; help: string; kind: "int" | "float" | "bool" | "ids" | "enum"; unit?: string; options?: string[];
   default: SettingValue; min: number; max: number;
   value: SettingValue; is_set: boolean; updated_at: string | null; updated_by: string | null;
 }

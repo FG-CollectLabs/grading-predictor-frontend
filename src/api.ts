@@ -32,6 +32,8 @@ import type {
   FactoryStats,
   AIUsageSummary,
   StationStats,
+  AIPurposeMode,
+  SettingChange,
   RefQueueItem,
   TemplateTask,
   AIJob,
@@ -171,6 +173,8 @@ export const api = {
   patchCard: (id: number, req: CreateCardRequest) => patch<CardDetail>(`/v1/cards/${id}`, req),
   getSettings: () => get<{ settings: Setting[] }>(`/v1/settings`),
   saveSettings: (changes: Record<string, SettingValue | null>) => patch<{ settings: Setting[] }>(`/v1/settings`, changes),
+  /** recent Settings changes (admin): key prefix, newest first */
+  getSettingsLog: (key = "", limit = 30) => get<{ changes: SettingChange[] }>(`/v1/settings/log?key=${encodeURIComponent(key)}&limit=${limit}`),
   deleteCard: async (id: number) => {
     const res = await fetch(`${BASE}/v1/cards/${id}`, {
       method: "DELETE",
@@ -352,7 +356,7 @@ export const api = {
     }
     return res.json() as Promise<{ result: string; requeued: number }>;
   },
-  getStations: (fresh = false) => get<{ stations: StationStats[]; as_of?: string }>(`/v1/factory/stations${fresh ? "?fresh=1" : ""}`),
+  getStations: (fresh = false) => get<{ stations: StationStats[]; as_of?: string; ai_mode?: "run" | "paused"; ai_purposes?: AIPurposeMode[] }>(`/v1/factory/stations${fresh ? "?fresh=1" : ""}`),
   /** One decision for many copies at a station (same records as reviewing them one by one). */
   bulkReview: (req: { station: string; action: "approve" | "reject" | "remove"; ids: number[]; note?: string; reason?: string }) =>
     post<{ result: string; done: number; skipped: number }>("/v1/copies/bulk-review", req),
@@ -395,9 +399,9 @@ export const api = {
   /** one corner tile or edge strip of a side's inspection sheet */
   inspectPartUrl: (id: number, side: "front" | "back", part: string, v: number | string = "") =>
     `${BASE}/v1/copies/${id}/inspect/${side}.jpg?part=${part}&v=${v}`,
-  /** every AI check on this copy now (agent2's rush worker picks it up within a minute) */
+  /** every AI check on this copy now (the AI jobs service queues it for the worker pool within a minute) */
   requestAIRush: (id: number) => post<AIRush>(`/v1/copies/${id}/ai-rush`, {}),
-  getAIRush: (id: number) => get<{ request: AIRush | null }>(`/v1/copies/${id}/ai-rush`),
+  getAIRush: (id: number) => get<{ request: AIRush | null; status?: { paused?: string[] } }>(`/v1/copies/${id}/ai-rush`),
   markBought: (id: number, bought: boolean, priceCents?: number) =>
     post<CopyDetail>(`/v1/copies/${id}/bought`, { bought, price_cents: priceCents }),
   rotatePhoto: (id: number, side: "front" | "back", degrees: 90 | 180 | 270) =>
