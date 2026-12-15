@@ -6,14 +6,14 @@ import type { Setting, SettingChange, SettingValue } from "../types";
 
 // Operating settings (backend internal/predictor/settings.go): AI job sizes,
 // the per-card cap, photo storage limits, housekeeping. Edits take effect on
-// the next run of whatever reads them (AI jobs hourly, workers within a
+// the next run of whatever reads them (AI requests, workers within a
 // minute, the API within 30 s). Saving needs the admin token.
 
 type Draft = Record<string, SettingValue | null>; // null = back to default
 const same = (a: SettingValue | null, b: SettingValue | null) => JSON.stringify(a) === JSON.stringify(b);
 
 const GROUP_NOTE: Record<string, string> = {
-  "AI jobs": "Jobs for the FGL AI worker pool (three Claude subscriptions, shared with the other apps), queued hourly by grading-ai-jobs on 109. Mode paused: nothing new is queued and queued jobs are dropped before a worker takes them (claimed ones finish); the copies wait in their station's queue for you instead. \"All AI jobs: paused\" overrides every purpose. Changes apply within 30 s and are logged below.",
+  "AI jobs": "Jobs for the FGL AI worker pool (Claude subscriptions shared with the other apps and the owner's own work). AI runs only when someone asks for it on a copy (Run AI checks now, AI outline check, the tracker's AI check); nothing is scheduled. \"Claude jobs per day\" caps the whole app (the pool allows 40); past it, requests answer \"AI limit reached\" until midnight UTC. Mode paused: nothing new is queued and queued jobs are dropped before a worker takes them (claimed ones finish); the copies wait in their station's queue for you instead. \"All AI jobs: paused\" overrides every purpose. Changes apply within 30 s and are logged below.",
   Dataset: "Which listings become copies we process.",
   "Photo storage": "Read by the photo triage worker and the daily cleanup.",
 };
