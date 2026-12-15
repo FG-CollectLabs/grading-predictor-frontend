@@ -1,7 +1,7 @@
 import type {
   ProfileApplyResult,
   PairsResp, PairDetail, PhotoType,
-  BatchDetail, BatchLayout, GraderReport, ReportSet, AuditCopy, AIRush, CompletionResp, InnerMM, Quad, BatchSummary, CenteringAnalytics, CenteringOdds, CardHit, SettingValue, RawFeedback, RawCalibration, ConditionReview, ConditionFindings, ConditionMark,
+  BatchDetail, BatchLayout, GraderReport, ReportSet, AuditCopy, AIBudget, AIRush, CompletionResp, InnerMM, Quad, BatchSummary, CenteringAnalytics, CenteringOdds, CardHit, SettingValue, RawFeedback, RawCalibration, ConditionReview, ConditionFindings, ConditionMark,
   Card,
   CardDetail,
   CertRow,
@@ -401,7 +401,7 @@ export const api = {
     `${BASE}/v1/copies/${id}/inspect/${side}.jpg?part=${part}&v=${v}`,
   /** every AI check on this copy now (the AI jobs service queues it for the worker pool within a minute) */
   requestAIRush: (id: number) => post<AIRush>(`/v1/copies/${id}/ai-rush`, {}),
-  getAIRush: (id: number) => get<{ request: AIRush | null; status?: { paused?: string[] } }>(`/v1/copies/${id}/ai-rush`),
+  getAIRush: (id: number) => get<{ request: AIRush | null; status?: { paused?: string[]; limit_reached?: boolean }; budget?: AIBudget }>(`/v1/copies/${id}/ai-rush`),
   markBought: (id: number, bought: boolean, priceCents?: number) =>
     post<CopyDetail>(`/v1/copies/${id}/bought`, { bought, price_cents: priceCents }),
   rotatePhoto: (id: number, side: "front" | "back", degrees: 90 | 180 | 270) =>

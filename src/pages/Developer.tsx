@@ -425,7 +425,7 @@ function Infra() {
           <div><b className="text-[#e6edf3]">Migrations first:</b> a PR with a migration gets a paste-ready command, run on LXC 102 as postgres before merging (no goose table; SQL is idempotent).</div>
           <div><b className="text-[#e6edf3]">Backend + workers:</b> merge to master → "Test &amp; deploy" on the self-hosted runner on LXC 109 builds the API and vision images and restarts the three containers. PRs touching vision/centering also run "Centering eval" against the golden set.</div>
           <div><b className="text-[#e6edf3]">Frontend:</b> merge to master → build pushed to the gh-pages branch, Pages serves it.</div>
-          <div><b className="text-[#e6edf3]">AI jobs:</b> grading-ai-jobs (deployed with the backend) queues them hourly for the worker pool and applies the answers. Settings › AI jobs: mode (run / paused, plus an all-AI switch), daily cap and copies per run per purpose, every change logged.</div>
+          <div><b className="text-[#e6edf3]">AI jobs:</b> grading-ai-jobs (deployed with the backend) queues the checks a person asks for on a copy (Run AI checks now, AI outline check, the tracker's AI check) for the worker pool and applies the answers; nothing is scheduled. Settings › AI jobs: mode (run / paused, plus an all-AI switch), the app's Claude jobs per day (40) and a cap per purpose, every change logged. A job the pool's limits stop is final ("AI limit reached"), never retried.</div>
         </div>
       </Section>
       <Section title="Auth">

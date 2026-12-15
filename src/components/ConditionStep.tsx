@@ -107,7 +107,7 @@ export default function ConditionStep({ kind, copyId, version, onDone }: {
               {ai.photo_ok === false && <span className="text-yellow"> · photos too poor to judge</span>}
               {ai.note && <> · “{ai.note}”</>}
             </span>
-          ) : <span className="text-muted">not looked yet (the hourly corner & edge job); judge it yourself below</span>}
+          ) : <span className="text-muted">no AI look yet (AI runs only on request: Run AI checks now); judge it yourself below</span>}
           {mine && <span className="text-green ml-auto">you reviewed this {new Date(mine.created_at).toLocaleDateString()}</span>}
         </div>
       </div>

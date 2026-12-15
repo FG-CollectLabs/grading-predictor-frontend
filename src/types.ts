@@ -504,7 +504,8 @@ export interface StationStats {
 // AI job modes (backend ai_modes.go): which purposes may use the worker pool
 export interface AIPurposeMode {
   purpose: string; task: string; check: string; label: string; fallback: string;
-  default_per_run: number; default_cap: number;
+  /** the most jobs one request for this check queues on a copy */
+  jobs_max: number; default_cap: number;
   mode: "run" | "paused"; own_mode: "run" | "paused"; daily_cap: number;
 }
 export interface SettingChange { key: string; old: SettingValue | null; new: SettingValue | null; by: string | null; at: string }
@@ -742,6 +743,10 @@ export interface GraderReport {
   subgrades: ReportCause[] | null; subgrade_n: number; cards: ReportCard[] | null; notes: string[]; generated_at: string; history?: ReportRun[];
 }
 export interface ReportSet { set_code: string; set_name: string; release_date: string; copies: number; rarities: Record<string, number> }
+
+// what an AI request may spend (backend ai_budget.go): AI runs only on request,
+// at most daily_cap Claude jobs a UTC day for the whole app
+export interface AIBudget { jobs_max: number; claude_jobs_today: number; daily_cap: number; left: number }
 
 export interface AIRush {
   id: number; copy_id: number; requested_by: string | null; requested_at: string; claimed_at: string | null; done_at: string | null;

@@ -134,8 +134,8 @@ function FactoryJobs({ rows }: { rows: AIUsageRow[] }) {
         </tbody>
       </table>
       <div className="text-[10px] text-muted mt-1">
-        Run with Claude Code on the agent machines (subscription), so "API cost" is what the same tokens would cost on the API.
-        Each task has its own hourly limit in cron; lower it, switch model (--model) or stop a task that isn't worth its cost.
+        Run on the FGL worker pool (Claude subscriptions), so "API cost" is what the same tokens would cost on the API.
+        AI runs only on request, at most the app's Claude jobs per day (Settings › AI jobs); pause a check that isn't worth its cost.
       </div>
     </div>
   );
