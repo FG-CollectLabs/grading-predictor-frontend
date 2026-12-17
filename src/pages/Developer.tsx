@@ -259,6 +259,7 @@ const C_STEPS: { title: string; who: Who; body: string; tag?: string }[] = [
     body: "An AI looks at the four corner tiles of each engine outline. Where a corner is off it also estimates how far each edge should move; the engine re-snaps those edges to the strongest real edge within 0.6 mm of the estimate (never a blind move), the AI checks the fixed outline once more, and only if all four corners are then on does the fix become the outline (flag ai_outline_fixed; 15% still go to a person as a sample). Otherwise the copy goes to a person with both outlines shown (ai_fix_failed). Limits: no corner moves over 3 mm, the shape stays within 1.5% of 63 × 88. The inner border and ratios are always the engine's." },
 ];
 
+
 function Centering() {
   return (
     <div className="space-y-8">
@@ -286,9 +287,35 @@ function Centering() {
       </Section>
       <Section title="Other games"
         lead="Riftbound (vision/centering/riftbound.py). Fronts: the card's active frame template when it has one; otherwise the photo is registered to the card's TCGplayer render (1000 px, a perfect cut) and the gold frame's nominal gaps are mapped across (rule centre 3.52 mm from the left and right cuts, 3.56 from the top, 5.39 from the bottom; ~100 renders, Dec 5). Centering is the frame's shift from nominal, read as a ratio that is 50/50 for a perfect cut. Without a render the frame is searched by colour, which almost never finds it, so those fronts stay unmeasurable. Backs: one design for every card (a gold rectangle ~3.3 mm in at the sides, ~3.0 mm at top and bottom); never matched against a Pokémon back. Until there's a Riftbound back template (key riftbound:en) the back isn't read (riftbound_back_unsupported). Odds: front only, on the Pokémon grade model's grader-wide curves (no Riftbound copies in the training data yet, so no card, set or era groups), the back assumed centered; /v1/predict answers ready with front_only: true and the back null. The card's PSA gem rate sets the level when GemRate has it. Riftbound photos have their own engine version (0.7.3-rb2): changing the Riftbound engine re-measures them without touching Pokémon." />
+      <Section title="Riftbound reference lines"
+        lead="Riftbound's chase cards (overnumbered, alternate art, signature, promos) are borderless, so centering is judged on the thin gold frame, not on printed borders. These are the agreed reference lines and the provisional limits /v1/centering/bands gives Riftbound cards.">
+        <div className="grid gap-4 md:grid-cols-2 text-xs">
+          <div className="bg-surface border border-border rounded-md p-3 space-y-2">
+            <div className="font-semibold">Gaps on a perfect cut (mm from the cut)</div>
+            <table className="w-full">
+              <thead><tr className="text-muted text-left"><th className="font-normal pr-4">side</th><th className="font-normal pr-4">centre of the gold line</th><th className="font-normal">outer edge</th></tr></thead>
+              <tbody>
+                {/* the engine's gold frame: vision/centering/riftbound.py FRAME_MM / FRAME_OUTER_MM */}
+                {([["left", "3.52", "3.31"], ["right", "3.52", "3.32"], ["top", "3.56", "3.34"], ["bottom", "5.39", "5.19"]] as const).map(([side, centre, outer]) => (
+                  <tr key={side} className="border-t border-[#1c2128]"><td className="pr-4 py-1">{side}</td><td className="pr-4 font-mono">{centre}</td><td className="font-mono">{outer}</td></tr>
+                ))}
+              </tbody>
+            </table>
+            <div className="text-muted leading-relaxed">Gaps are measured to the centre of the gold frame line (FRAME_MM, median of ~100 catalog renders). The line is ~0.43 mm thick; the outer-edge figures are what people tend to mark, listed for reference.</div>
+          </div>
+          <div className="bg-surface border border-border rounded-md p-3 space-y-2 text-muted leading-relaxed">
+            <div><b>Deeper bottom, by design.</b> The bottom line sits ~1.8 mm further from its edge than the others on every gold-frame card. It says nothing about the cut, so it's taken out before the ratio is read.</div>
+            <div><b>How the ratio is read.</b> Each axis is read as if both sides were meant to be equal: the extra depth comes off the wider side, so a perfect cut is 50/50. The span is twice the narrower nominal gap: 7.04 mm left-right, 7.12 mm top-bottom. So 1 mm of frame shift is about 64/36, and 55/45 is a 0.35 mm shift (0.36 mm top-bottom).</div>
+            <div><b>Limits: provisional, front only.</b> No Riftbound graded copies are in the training data yet, and graders publish no rules for borderless cards. Front noticed_max is the smaller of 55/45 and all of the grader's (Pokémon) copies' band; ok_max is the grader-wide ok_max, never above that. The back isn't measured. Bands learned from Riftbound graded copies replace these once there are enough.</div>
+            <div><b>Fields.</b> Riftbound entries have <code>game: "riftbound"</code> and <code>provisional: true</code>; front bands have level <code>riftbound_provisional</code> with <code>ok_max_shift_mm</code> / <code>noticed_max_shift_mm</code> (the frame shift for that ratio); <code>back_lr</code> / <code>back_tb</code> are <code>null</code>. Cards in a gold-frame layout profile carry <code>reference_frame</code> (line, nominal_mm, outer_edge_mm, ratio_rule); other Riftbound cards have <code>reference_frame: null</code>. Pokémon entries say <code>provisional: false</code>.</div>
+          </div>
+        </div>
+      </Section>
     </div>
   );
 }
+
+
 
 function CenteringDiagram() {
   // a schematic card: cut (blue), border shifted right, with the readings
