@@ -13,6 +13,7 @@ export const LEVEL: Record<CenteringBand["level"], string> = {
   set: "set",
   era: "era",
   all: "all copies",
+  riftbound_provisional: "provisional (Riftbound)",
 };
 const TARGETS: [BandTarget, string][] = [["psa_10", "PSA 10"], ["cgc_10_or_better", "CGC 10 or better"], ["cgc_pristine", "CGC Pristine"]];
 const AXES: [BandAxis, string][] = [["front_lr", "front L/R"], ["front_tb", "front T/B"], ["back_lr", "back L/R"], ["back_tb", "back T/B"]];
@@ -37,23 +38,38 @@ const big = (left: number) => Math.max(left, 100 - left);
 const split = (v: number) => `${v}/${100 - v}`;
 
 /** text color for a left/top share on one axis */
-export function bandTone(left: number | null | undefined, band: CenteringBand | undefined, axis: BandAxis): string {
+export function bandTone(left: number | null | undefined, band: CenteringBand | null | undefined, axis: BandAxis): string {
   if (left == null) return "text-muted";
   const [ok, noticed] = band ? [band.ok_max, band.noticed_max] : FALLBACK(axis);
   const v = big(left);
   return v <= ok ? "text-emerald-300" : v <= noticed ? "text-amber-300" : "text-red-300";
 }
 
-export function bandTitle(band: CenteringBand | undefined, axis: BandAxis, what = "PSA 10"): string {
+export function bandTitle(band: CenteringBand | null | undefined, axis: BandAxis, what = "PSA 10"): string {
   if (!band) { const [ok, n] = FALLBACK(axis); return `${what}: green to ${split(ok)}, amber to ${split(n)} (fixed bands)`; }
   return `${what}: green to ${split(band.ok_max)}, amber to ${split(band.noticed_max)} · ${LEVEL[band.level]} bands, n=${band.n} (${band.n_top} at the top grade)`;
 }
+
+/** the "from" column: each distinct level of the axes that are measured (Riftbound backs are null) */
+export function bandLevels(b: Record<BandAxis, CenteringBand | null>): string[] {
+  const out = AXES.map(([a]) => b[a]).filter((x): x is CenteringBand => x != null).map((x) => `${LEVEL[x.level] ?? x.level} (n=${x.n})`);
+  return [...new Set(out)];
+}
+
+/** a band's frame shift (Riftbound), e.g. "0.35 mm"; "" when there's none */
+export function formatShift(mm: number | null | undefined): string {
+  return mm == null ? "" : `${mm.toFixed(2)} mm`;
+}
+
+const shiftTitle = (x: CenteringBand) =>
+  x.ok_max_shift_mm == null ? "" : ` · frame shift: green to ${formatShift(x.ok_max_shift_mm)}, amber to ${formatShift(x.noticed_max_shift_mm)}`;
 
 /** the card's bands per grader and axis (card page) */
 export function CenteringBandsPanel({ cardId }: { cardId: number }) {
   const bands = useCardBands(cardId);
   if (!bands) return null;
   const any = TARGETS.some(([t]) => bands[t]);
+  const provisional = TARGETS.some(([t]) => AXES.some(([a]) => bands[t]?.[a]?.level === "riftbound_provisional"));
   return (
     <div className="bg-surface border border-border rounded-md p-4 mb-4">
       <div className="flex items-baseline gap-2 mb-2">
@@ -74,24 +90,29 @@ export function CenteringBandsPanel({ cardId }: { cardId: number }) {
               {TARGETS.map(([t, l]) => {
                 const b = bands[t];
                 if (!b) return null;
-                const levels = [...new Set(AXES.map(([a]) => b[a]).map((x) => `${LEVEL[x.level]} (n=${x.n})`))];
+                const levels = bandLevels(b);
                 return (
                   <tr key={t} className="border-t border-[#1c2128]">
                     <td className="pr-4 py-1 text-muted whitespace-nowrap">{l}</td>
-                    {AXES.map(([a]) => (
-                      <td key={a} className="pr-4 font-mono whitespace-nowrap" title={b[a].label}>
-                        <span className="text-emerald-300">{b[a].ok_max}</span>
-                        <span className="text-muted"> · </span>
-                        <span className="text-amber-300">{b[a].noticed_max}</span>
-                      </td>
-                    ))}
-                    <td className="text-muted whitespace-nowrap" title={b.front_lr.label}>{levels.join(", ")}</td>
+                    {AXES.map(([a]) => {
+                      const x = b[a];
+                      if (!x) return <td key={a} className="pr-4 text-muted whitespace-nowrap">not measured</td>;
+                      return (
+                        <td key={a} className="pr-4 font-mono whitespace-nowrap" title={x.label + shiftTitle(x)}>
+                          <span className="text-emerald-300">{x.ok_max}</span>
+                          <span className="text-muted"> · </span>
+                          <span className="text-amber-300">{x.noticed_max}</span>
+                        </td>
+                      );
+                    })}
+                    <td className="text-muted whitespace-nowrap" title={b.front_lr?.label}>{levels.join(", ")}</td>
                   </tr>
                 );
               })}
             </tbody>
           </table>
           <div className="text-[10px] text-muted mt-1">Bigger side of the split: 52.5 means 52.5/47.5. Green up to the first number, amber up to the second, red past it.</div>
+          {provisional && <div className="text-[10px] text-amber-300 mt-1">Provisional: front only, gold frame (centre of the line); capped at 55/45 until there are enough Riftbound graded copies.</div>}
         </div>
       )}
     </div>
