@@ -875,19 +875,41 @@ export interface CardCoverage {
 export interface CenteringBand {
   ok_max: number;
   noticed_max: number;
-  level: "card" | "set_rarity" | "set" | "era" | "all";
+  level: "card" | "set_rarity" | "set" | "era" | "all" | "riftbound_provisional";
   label: string;
   n: number;
   n_top: number;
+  // Riftbound only: the gold frame's shift (mm) that reads as ok_max / noticed_max
+  ok_max_shift_mm?: number;
+  noticed_max_shift_mm?: number;
 }
 export type BandTarget = "psa_10" | "cgc_10_or_better" | "cgc_pristine";
 export type BandAxis = "front_lr" | "front_tb" | "back_lr" | "back_tb";
-export type CardBands = Partial<Record<BandTarget, Record<BandAxis, CenteringBand>>>;
+// an axis is null when it isn't measured (Riftbound backs)
+export type CardBands = Partial<Record<BandTarget, Record<BandAxis, CenteringBand | null>>>;
+export interface FrameSides { left: number; right: number; top: number; bottom: number }
+/** Riftbound gold-frame layouts: the lines the ratio is read on */
+export interface ReferenceFrame {
+  line: string;
+  nominal_mm: FrameSides;
+  outer_edge_mm: FrameSides;
+  ratio_rule: string;
+}
+export interface CardBandsEntry {
+  card_id: number;
+  market_display_key: string | null;
+  bands: CardBands;
+  game?: string;
+  provisional?: boolean;
+  reference_frame?: ReferenceFrame | null;
+}
 export interface CenteringBandsResponse {
   as_of: string;
   computed_at: string;
   targets: Record<BandTarget, string>;
-  cards: Record<string, { card_id: number; market_display_key: string | null; bands: CardBands }>;
+  cards: Record<string, CardBandsEntry>;
+  by_market_key?: Record<string, CardBandsEntry>;
+  missing?: string[];
   defaults: CardBands;
   notes: string[];
 }
