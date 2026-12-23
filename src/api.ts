@@ -1,5 +1,6 @@
 import type {
   ProfileApplyResult,
+  CopyInspections, InspectionFeedback, InspectionFeedbackIn,
   PairsResp, PairDetail, PhotoType,
   BatchDetail, BatchLayout, GraderReport, ReportSet, AuditCopy, AIBudget, AIRush, CompletionResp, InnerMM, Quad, BatchSummary, CenteringAnalytics, CenteringOdds, CardHit, SettingValue, RawFeedback, RawCalibration, ConditionReview, ConditionFindings, ConditionMark, CornerReadings,
   Card,
@@ -397,6 +398,12 @@ export const api = {
     }
     return p;
   },
+  /** photo inspection (collectibles-hq#49): the copy's current inspection, its history and Phil's feedback */
+  getPhotoInspection: (copyId: number) => get<CopyInspections>(`/v1/photo-inspection/copies/${copyId}`),
+  postInspectionFeedback: (inspectionId: number, body: InspectionFeedbackIn) =>
+    post<InspectionFeedback>(`/v1/photo-inspection/${inspectionId}/feedback`, body),
+  /** a stored inspection sheet (needs the sign-in: use with AuthImg / authImage) */
+  inspectionFileUrl: (inspectionId: number, name: string) => `${BASE}/v1/photo-inspection/${inspectionId}/file/${encodeURIComponent(name)}`,
   inspectUrl: (id: number, side: "front" | "back", v: number | string = "") => `${BASE}/v1/copies/${id}/inspect/${side}.jpg?v=${v}`,
   /** one corner tile or edge strip of a side's inspection sheet */
   inspectPartUrl: (id: number, side: "front" | "back", part: string, v: number | string = "") =>

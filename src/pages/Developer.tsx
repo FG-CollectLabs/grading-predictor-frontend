@@ -133,6 +133,7 @@ function Overview() {
           <B tone="ai" title="AI jobs" where="vision/aijobs (grading-ai-jobs on 109) → FGL worker pool · Claude Haiku" lines={[
             "label check (card, grader, grade, cert), photo picker",
             "corner & edge judgement, outline check",
+            "batch jobs a person confirms: AI centering, photo inspection (raw listings, from the tracker)",
             "pause per purpose: Settings › AI jobs",
           ]} />
         </div>
@@ -192,6 +193,9 @@ const STEPS: { n: string; title: string; who: Who[]; what: string; out: string; 
   { n: "6", title: "Corners & edges", who: ["engine", "ai", "person"], code: "vision/centering/corners.py, edges.py · vision/aijobs (condition_check) → condition.go",
     what: "The engine reads each corner (off-round from a quarter circle, whitening) and each edge (straightness, nicks, whitening). The AI then judges the zoomed inspection sheets with those readings: whitening, soft corner, ding, foil chip, rough cut, dent… with severity. Unsure or dirty → a person.",
     out: "condition_reviews" },
+  { n: "6b", title: "Photo inspection (raw listings)", who: ["engine", "ai", "person"], code: "vision/aijobs (pi_evidence.py, pi_peer.py, pi_runner.py) → photo_inspection.go",
+    what: "Only when Phil starts it from the tracker's Consigner board (one confirmation per batch). Code cuts corner, close-up and edge tiles from the original photos (one Lanczos resample through the outline), measures each back corner against peer copies from the same seller, then one Claude call per copy looks for visible reasons not to bid. The verdict (Skip / Look closer / Can't judge / No red flags visible) is derived in code; rows are append-only and a stored result for the same photos is reused. Shown on the Corners and Edges steps; never part of the odds.",
+    out: "photo_inspections (append-only), photo_inspection_feedback, corner_profiles" },
   { n: "7", title: "Review (stations)", who: ["person"], code: "stations.go, review_steps, frontend Copy review",
     what: "Every check is a station with a state per copy: queued, high (sure), medium, low (needs a person), reviewed, removed, reserve. People work the low queues step by step (card, grade, cert, photos, front, back, corners, edges); every decision is logged and can be reopened.",
     out: "copy_review_steps + copy_review_events" },
