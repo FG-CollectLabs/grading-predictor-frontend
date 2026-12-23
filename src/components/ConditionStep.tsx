@@ -5,6 +5,7 @@ import { OverlayToggle, useOverlays } from "../lib/overlays";
 import type { ConditionMark, ConditionFindings, ConditionReview, Severity, StepDecision } from "../types";
 import { ISSUES, PARTS, agreesWithAI, countFlagged, countUnset, fillUnset, initialGrid, saveLabel, type Grid } from "../lib/conditionGrid";
 import CornerReadings from "./CornerReadings";
+import InspectionPanel from "./InspectionPanel";
 
 // Steps 6 / 7: corners or edges. Both sides' inspection sheets (cut along the
 // current outlines), the AI check's findings, and a grid to confirm or
@@ -75,6 +76,7 @@ export default function ConditionStep({ kind, copyId, version, onDone }: {
           ? "Each corner, front and back: whitening, a softened or rounded tip, dings / bends, foil chipping. Slab plastic, rails and glare aren't damage."
           : "Each edge between the corners (card below the strip): whitening or chips, a rough cut, dents, layer splits, ink. Slab plastic and glare aren't damage."}
       </div>
+      <InspectionPanel kind={kind} copyId={copyId} />
       <div className="bg-surface border border-border rounded p-2 space-y-1">
         <div className="flex flex-wrap gap-2 items-baseline">
           <span className="font-semibold">AI check</span>

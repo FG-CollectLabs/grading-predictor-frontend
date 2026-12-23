@@ -963,3 +963,35 @@ export interface PairDetail {
   pair: PairRow; listing_measurements: CenteringMeasurement[]; scan_measurements: CenteringMeasurement[];
   newer?: number; older?: number; next_unreviewed?: number;
 }
+
+// ---- Photo inspection (collectibles-hq#49): started from the tracker's Consigner board ----
+// Shown beside the condition steps only; never part of the odds.
+export type InspectionVerdict = "skip" | "look_closer" | "cannot_judge" | "no_red_flags";
+export interface InspectionFinding {
+  side: "front" | "back"; location: string; type: string; severity: "minor" | "major"; confidence: "low" | "medium" | "high";
+  seen?: string; could_be?: string | null; other_side?: string; tile_id?: string; box?: [number, number, number, number];
+}
+export interface InspectionTile {
+  id: string; side: "front" | "back" | "peer"; kind: string; position: string; w: number; h: number;
+  sheet?: string; x?: number; y?: number; scale_px_per_mm?: number; downscaled?: boolean; peer_copy_id?: number;
+}
+export interface InspectionCorner { inward_mm?: number | null; angle_deg?: number | null; unreadable?: boolean; why?: string; confidence?: string; peers?: number }
+export interface InspectionFeedback {
+  id: number; inspection_id: number; copy_id: number; kind: string; finding_index?: number | null; label?: string | null;
+  position?: Record<string, unknown> | null; note?: string | null; value?: { grader?: string; grade?: number | string } | null;
+  created_by: string; created_at: string;
+}
+export interface PhotoInspection {
+  id: number; copy_id: number; job_id?: number | null; status: "ok" | "failed" | "cannot_judge";
+  final_verdict?: InspectionVerdict | null; model_verdict?: InspectionVerdict | null; headline?: string | null; rederived?: boolean;
+  model?: string | null; px_per_mm?: Record<string, number> | null; not_sent?: string[] | null; reason?: string | null;
+  raw_output?: { verdict: InspectionVerdict; headline: string; findings: InspectionFinding[]; unreadable: { location: string; why: string }[]; look_at_first: string[] } | null;
+  tiles?: InspectionTile[] | null;
+  measurements?: { sides?: { back?: Record<string, InspectionCorner> }; resolution_too_low?: boolean; typical_peer?: Record<string, number> } | null;
+  created_at: string; current?: boolean; feedback?: InspectionFeedback[];
+}
+export interface CopyInspections { current: PhotoInspection | null; history: PhotoInspection[]; feedback: InspectionFeedback[] }
+export interface InspectionFeedbackIn {
+  kind: "finding" | "missed" | "outcome" | "grade"; finding_index?: number; label?: "right" | "false_alarm" | "cant_tell";
+  position?: { side?: "front" | "back"; tile?: string; x: number; y: number }; note?: string; value?: { grader: string; grade: number | string };
+}
