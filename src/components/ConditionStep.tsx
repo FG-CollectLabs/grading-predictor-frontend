@@ -3,20 +3,14 @@ import { api } from "../api";
 import AuthImg, { openAuthImage } from "./AuthImg";
 import { OverlayToggle, useOverlays } from "../lib/overlays";
 import type { ConditionMark, ConditionFindings, ConditionReview, Severity, StepDecision } from "../types";
+import { ISSUES, PARTS, agreesWithAI, countFlagged, countUnset, fillUnset, initialGrid, saveLabel, type Grid } from "../lib/conditionGrid";
+import CornerReadings from "./CornerReadings";
 
 // Steps 6 / 7: corners or edges. Both sides' inspection sheets (cut along the
 // current outlines), the AI check's findings, and a grid to confirm or
 // correct them. Saved as your condition review (the labels later tuning
 // learns from) and the step decision.
 
-const PARTS = {
-  corners: ["top_left", "top_right", "bottom_right", "bottom_left"],
-  edges: ["top", "right", "bottom", "left"],
-} as const;
-const ISSUES = {
-  corners: [["whitening", "whitening"], ["softening", "soft / rounded"], ["ding_bend", "ding / bend"], ["foil_chip", "foil chip"]],
-  edges: [["whitening", "whitening / chips"], ["rough_cut", "rough cut"], ["dent", "dent"], ["layer_split", "layer split"], ["ink", "ink / touch-up"]],
-} as const;
 const SEV: Severity[] = ["none", "minor", "major", "unsure"];
 const SEV_CLS: Record<Severity, string> = {
   none: "border-border text-muted", minor: "border-yellow text-yellow", major: "border-red-400 text-red-400", unsure: "border-purple text-purple",
@@ -29,7 +23,8 @@ export default function ConditionStep({ kind, copyId, version, onDone }: {
 }) {
   const [ai, setAi] = useState<ConditionReview | null>(null);
   const [mine, setMine] = useState<ConditionReview | null>(null);
-  const [grid, setGrid] = useState<ConditionFindings>({});
+  // a row nobody set (no AI call, no review of yours) is undefined: nothing shows selected
+  const [grid, setGrid] = useState<Grid>({});
   const [note, setNote] = useState("");
   const [marks, setMarks] = useState<ConditionMark[]>([]); // yours: circles on the tiles
   const [busy, setBusy] = useState(false);
@@ -42,44 +37,26 @@ export default function ConditionStep({ kind, copyId, version, onDone }: {
       setAi(a);
       setMine(m);
       setMarks((m?.marks ?? []).filter((x) => x.kind === kind));
-      const base = (m?.findings?.front?.[kind] || m?.findings?.back?.[kind]) ? m : a;
-      const g: ConditionFindings = {};
-      for (const side of ["front", "back"] as const) {
-        g[side] = { [kind]: {} };
-        for (const p of PARTS[kind]) {
-          g[side]![kind]![p] = {};
-          for (const [iss] of ISSUES[kind]) g[side]![kind]![p][iss] = base?.findings?.[side]?.[kind]?.[p]?.[iss] ?? "none";
-        }
-      }
-      setGrid(g);
+      setGrid(initialGrid(kind, a, m));
     }).catch((e: unknown) => setErr(String(e)));
   }, [copyId, kind]);
 
-  const flagged = useMemo(() => {
-    let n = 0;
-    for (const side of ["front", "back"] as const)
-      for (const p of PARTS[kind]) for (const [iss] of ISSUES[kind]) if ((grid[side]?.[kind]?.[p]?.[iss] ?? "none") !== "none") n++;
-    return n;
-  }, [grid, kind]);
-
-  // same as the AI's call?
-  const agrees = useMemo(() => {
-    if (!ai) return false;
-    for (const side of ["front", "back"] as const)
-      for (const p of PARTS[kind]) for (const [iss] of ISSUES[kind])
-        if ((grid[side]?.[kind]?.[p]?.[iss] ?? "none") !== (ai.findings?.[side]?.[kind]?.[p]?.[iss] ?? "none")) return false;
-    return true;
-  }, [grid, ai, kind]);
+  const flagged = useMemo(() => countFlagged(grid, kind), [grid, kind]);
+  const unset = useMemo(() => countUnset(grid, kind), [grid, kind]);
+  // same as the AI's call? (unset rows count as ok, as they're saved)
+  const agrees = useMemo(() => agreesWithAI(grid, ai, kind), [grid, ai, kind]);
 
   const set = (side: "front" | "back", p: string, iss: string, v: Severity) =>
-    setGrid((g) => ({ ...g, [side]: { ...g[side], [kind]: { ...g[side]?.[kind], [p]: { ...g[side]?.[kind]?.[p], [iss]: v } } } }));
+    setGrid((g) => ({ ...g, [side]: { ...g[side], [p]: { ...g[side]?.[p], [iss]: v } } }));
 
   const save = async () => {
     setBusy(true);
     setErr(null);
     try {
+      // rows still unset are stored as ok (none), as before
+      const filled = fillUnset(grid, kind);
       const findings: ConditionFindings = {};
-      for (const side of ["front", "back"] as const) findings[side] = { [kind]: grid[side]?.[kind] ?? {} };
+      for (const side of ["front", "back"] as const) findings[side] = { [kind]: filled[side] ?? {} };
       // the other kind's circles from your last review are kept
       const other = (mine?.marks ?? []).filter((x) => x.kind !== kind);
       const r = await api.postCondition(copyId, { by: "user", findings, note: note.trim() || undefined, marks: [...other, ...marks] });
@@ -118,10 +95,11 @@ export default function ConditionStep({ kind, copyId, version, onDone }: {
             <button onClick={() => openAuthImage(api.inspectUrl(copyId, side, version))} className="text-[10px] text-muted hover:text-accent">whole sheet ↗</button>
             {side === "front" && <OverlayToggle className="ml-auto" />}
           </div>
+          {kind === "corners" && <CornerReadings copyId={copyId} side={side} />}
           <div className={kind === "corners" ? "grid gap-2 md:grid-cols-2" : "space-y-2"}>
             {PARTS[kind].map((p) => (
               <PartRow key={p} kind={kind} side={side} part={p} src={api.inspectPartUrl(copyId, side, p, version)}
-                values={grid[side]?.[kind]?.[p] ?? {}} ai={ai?.findings?.[side]?.[kind]?.[p]} set={(iss, v) => set(side, p, iss, v)}
+                values={grid[side]?.[p] ?? {}} ai={ai?.findings?.[side]?.[kind]?.[p]} set={(iss, v) => set(side, p, iss, v)}
                 aiMarks={(ai?.marks ?? []).filter((m) => m.side === side && m.kind === kind && m.part === p)}
                 myMarks={marks.filter((m) => m.side === side && m.part === p)}
                 addMark={(m) => setMarks((ms) => [...ms, { ...m, side, kind, part: p }])}
@@ -138,7 +116,7 @@ export default function ConditionStep({ kind, copyId, version, onDone }: {
         className="w-full bg-bg border border-border rounded px-2 py-1 outline-none focus:border-accent" />
       <div className="flex items-center gap-2">
         <button disabled={busy} onClick={save} className="bg-accent text-bg font-semibold px-3 py-1.5 rounded hover:bg-accent/90 disabled:opacity-40">
-          {flagged === 0 ? `${kind === "corners" ? "Corners" : "Edges"} are clean → next` : `Save ${flagged} issue${flagged === 1 ? "" : "s"} → next`}
+          {saveLabel(kind, flagged, unset)}
         </button>
         {ai && <span className="text-[10px] text-muted">{agrees ? "same as the AI's call" : "differs from the AI's call (saved as a correction)"}</span>}
         {err && <span className="text-red-400">{err}</span>}
@@ -150,7 +128,7 @@ export default function ConditionStep({ kind, copyId, version, onDone }: {
 // one corner or edge: its close-up next to the AI's call and yours
 function PartRow({ kind, side, part, src, values, ai, set, aiMarks, myMarks, addMark, removeMark }: {
   kind: "corners" | "edges"; side: "front" | "back"; part: string; src: string;
-  values: Record<string, string>; ai?: Record<string, string>; set: (issue: string, v: Severity) => void;
+  values: Record<string, Severity | undefined>; ai?: Record<string, string>; set: (issue: string, v: Severity) => void;
   aiMarks: ConditionMark[]; myMarks: ConditionMark[];
   addMark: (m: Omit<ConditionMark, "side" | "kind" | "part">) => void; removeMark: (m: ConditionMark) => void;
 }) {
@@ -159,7 +137,7 @@ function PartRow({ kind, side, part, src, values, ai, set, aiMarks, myMarks, add
   const [size, setSize] = useState<[number, number] | null>(null);
   const [show] = useOverlays();
   // the issue a new circle is for: the first you've flagged here, else the first issue
-  const flaggedIssue = Object.entries(values).find(([, v]) => v !== "none")?.[0] ?? ISSUES[kind][0][0];
+  const flaggedIssue = Object.entries(values).find(([, v]) => v && v !== "none")?.[0] ?? ISSUES[kind][0][0];
   const place = (e: React.MouseEvent<HTMLElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
     addMark({ issue: flaggedIssue, severity: values[flaggedIssue] && values[flaggedIssue] !== "none" ? values[flaggedIssue] : undefined,
@@ -185,7 +163,7 @@ function PartRow({ kind, side, part, src, values, ai, set, aiMarks, myMarks, add
     </svg>
   );
   const aiFlags = Object.entries(ai ?? {}).filter(([, v]) => v !== "none");
-  const mineFlags = Object.values(values).filter((v) => v !== "none").length;
+  const mineFlags = Object.values(values).filter((v) => v && v !== "none").length;
   const corner = kind === "corners";
   const none = "no measured outline for this side yet";
   const onImg = (el: HTMLImageElement) => setSize([el.naturalWidth, el.naturalHeight]);
@@ -219,7 +197,7 @@ function PartRow({ kind, side, part, src, values, ai, set, aiMarks, myMarks, add
         </div>
         <div className={corner ? "space-y-1" : "flex flex-wrap gap-x-4 gap-y-1"}>
           {ISSUES[kind].map(([iss, l]) => {
-            const v = (values[iss] ?? "none") as Severity;
+            const v = values[iss]; // undefined: nobody checked this row, no button selected
             const aiV = ai?.[iss];
             return (
               <div key={iss} className="flex items-center gap-1">

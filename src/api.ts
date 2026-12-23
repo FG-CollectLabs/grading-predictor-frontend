@@ -1,7 +1,7 @@
 import type {
   ProfileApplyResult,
   PairsResp, PairDetail, PhotoType,
-  BatchDetail, BatchLayout, GraderReport, ReportSet, AuditCopy, AIBudget, AIRush, CompletionResp, InnerMM, Quad, BatchSummary, CenteringAnalytics, CenteringOdds, CardHit, SettingValue, RawFeedback, RawCalibration, ConditionReview, ConditionFindings, ConditionMark,
+  BatchDetail, BatchLayout, GraderReport, ReportSet, AuditCopy, AIBudget, AIRush, CompletionResp, InnerMM, Quad, BatchSummary, CenteringAnalytics, CenteringOdds, CardHit, SettingValue, RawFeedback, RawCalibration, ConditionReview, ConditionFindings, ConditionMark, CornerReadings,
   Card,
   CardDetail,
   CertRow,
@@ -377,6 +377,8 @@ export const api = {
   autoActions: () => get<{ categories: any[] }>(`/v1/auto-actions`),
   restoreCopy: (id: number, note = "") => post<{ restored: boolean }>(`/v1/copies/${id}/restore`, { note }),
   getCondition: (id: number) => get<{ reviews: ConditionReview[]; issues: Record<string, Record<string, boolean>>; parts: Record<string, Record<string, boolean>> }>(`/v1/copies/${id}/condition`),
+  /** per-corner readings (off-round, radius, worst corner, the photo's px/mm) */
+  getCornerReadings: (id: number) => get<CornerReadings>(`/v1/copies/${id}/corner-readings`),
   postCondition: (id: number, body: { by: "user"; findings: ConditionFindings; photo_ok?: boolean; note?: string; marks?: ConditionMark[] }) =>
     post<{ id: number; corners_clean: boolean; edges_clean: boolean }>(`/v1/copies/${id}/condition`, body),
   /** an image from an API path that needs the sign-in (private copies such

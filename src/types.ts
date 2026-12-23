@@ -679,6 +679,23 @@ export interface ConditionReview {
   photo_ok: boolean | null; confidence: number | null; note: string | null; created_at: string;
   marks?: ConditionMark[];
 }
+// GET /v1/copies/{id}/corner-readings (backend corner_readings.go): the corner
+// check's per-corner readings from the measurement the odds use. Every field
+// optional: the page works before the backend has the route.
+export interface CornerReading {
+  name: string; found: boolean; roundness_rms_mm?: number | null; radius_mm?: number | null;
+  arc_radius_mm?: number | null; arc?: number | null; flags?: string[];
+}
+export interface CornerReadingPhoto {
+  width_px?: number | null; height_px?: number | null;
+  px_per_mm?: number | null; engine_px_per_mm?: number | null; tile_px_per_mm?: number; tile_upsample?: number | null;
+}
+export interface CornerReadingSide {
+  measurement_id?: number; status?: string; detector_version?: string; corners_on?: string;
+  corners?: CornerReading[]; worst?: { name: string; roundness_rms_mm: number } | null; not_found?: number;
+  photo?: CornerReadingPhoto;
+}
+export interface CornerReadings { copy_id?: number; sides?: Partial<Record<"front" | "back", CornerReadingSide>> }
 // where an issue is: a circle on that part's inspection tile (fractions: x, r of its width, y of its height)
 export interface ConditionMark {
   side: "front" | "back"; kind: "corners" | "edges"; part: string; issue?: string; severity?: string;
