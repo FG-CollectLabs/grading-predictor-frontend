@@ -343,6 +343,9 @@ export interface CenteringMeasurement {
   tags: string[];
   note: string | null;
   created_at: string;
+  /** collectibles-hq#58: who made the row, and per line who set it on what evidence (older backends: absent) */
+  set_by?: "engine" | "me" | "ai_assistant";
+  edge_review?: Record<string, { set_by: string; evidence: string; by?: string; at?: string }>;
   corners?: EngineCorner[];
   corner_grades?: CornerGrades;
 }
@@ -364,8 +367,15 @@ export interface CenteringBrief {
 }
 
 export interface CenteringAction {
-  action: "accept" | "adjust" | "confirm_outer" | "reject";
+  action: "accept" | "adjust" | "confirm_outer" | "reject" | "mark";
   base_id: number;
+  /** collectibles-hq#58: the side's current measurement id as loaded (a newer one: 409 stale_version) */
+  version?: number;
+  /** which lines are saved; the others stay as stored */
+  step?: "outer" | "inner" | "both";
+  set_by?: "me" | "ai_assistant";
+  /** per line saved: seen (default) | calculated | estimated | unknown */
+  evidence?: Partial<Record<"outer" | "left" | "right" | "top" | "bottom", "seen" | "calculated" | "estimated" | "unknown">>;
   outer_quad?: Quad;
   inner_mm?: InnerMM;
   tags: string[];

@@ -4,6 +4,7 @@ import type { CenteringMeasurement, CornerGrades, InnerMM, Quad } from "../types
 import CornerZoom from "./CornerZoom";
 import { fitCorners, type CornerFitJS } from "../lib/corners";
 import { OverlayToggle, useOverlays } from "../lib/overlays";
+import { conflictText, nextEvidence, saveOutcome, sideVersion, STEP_EDGES, type CenteringConflict, type EdgeKey, type Evidence, type SaveStep } from "../lib/centeringSave";
 
 // Review / adjust one photo's centering measurement.
 //
@@ -15,6 +16,10 @@ import { OverlayToggle, useOverlays } from "../lib/overlays";
 // (drag empty space).
 // Ratios update live. "Accept" keeps the engine's numbers; any change saves
 // an adjustment, a new measurement linked to the automatic one, which is kept.
+// Safe saves (collectibles-hq#58): every save sends the version the side was
+// loaded at and the step it saves (the other step stays as stored); a side
+// saved meanwhile is refused, the edits stay on screen and only Reload is
+// offered. Each line is "seen" unless its chip marks it not visible.
 
 const CARD_W = 63; // mm
 const CARD_H = 88;
@@ -48,7 +53,8 @@ export function provenance(m: CenteringMeasurement, all: CenteringMeasurement[])
   if (m.placed_by === "ai_fix") return `AI-fixed outline (engine v${m.detector_version}, re-checked)`;
   const base = all.find((x) => x.id === m.supersedes);
   const who = m.placed_by.replace(/^user:/, "");
-  return base ? `adjusted by ${who} from auto v${base.detector_version}` : `placed by ${who}`;
+  const ai = m.set_by === "ai_assistant" ? " · set by AI assistant" : "";
+  return (base ? `adjusted by ${who} from auto v${base.detector_version}` : `placed by ${who}`) + ai;
 }
 
 export function ratioText(pct: number | null | undefined): string {
@@ -211,6 +217,9 @@ export default function CenteringEditor({
   const [grades, setGrades] = useState<CornerGrades>({});
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+  const [conflict, setConflict] = useState<CenteringConflict | null>(null);
+  const [evidence, setEvidence] = useState<Record<EdgeKey, Evidence>>(ALL_SEEN);
+  const version = sideVersion(measurements, side);
   const [dragCorner, setDragCorner] = useState<number | null>(null);
   const [selCorner, setSelCorner] = useState<number | null>(null);
   const [dragLine, setDragLine] = useState<Side | null>(null);
@@ -239,7 +248,32 @@ export default function CenteringEditor({
     setNote(current?.note ?? "");
     setGrades(current?.corner_grades ?? {});
     setMsg(null);
+    setConflict(null);
+    setEvidence(ALL_SEEN);
   }, [current?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // the fields every save sends (collectibles-hq#58)
+  const safeFields = useCallback((step: SaveStep) => ({
+    version: version ?? undefined,
+    step,
+    set_by: "me" as const,
+    evidence: Object.fromEntries(STEP_EDGES[step].map((e) => [e, evidence[e]])),
+  }), [version, evidence]);
+
+  // Reload after a conflict: the stored lines replace the edits
+  const reload = useCallback(async () => {
+    try {
+      const ms = (await api.getCentering(copyId)).measurements;
+      const cur = currentMeasurement(ms.filter((m) => m.side === side));
+      if (cur?.outer_quad) setQuad(cur.outer_quad.map((p) => [p[0], p[1]]) as Quad);
+      if (cur?.inner_mm) setInner({ ...cur.inner_mm });
+      setConflict(null);
+      setMsg("Reloaded the stored lines.");
+      onSaved(ms);
+    } catch (e) {
+      setMsg(String(e));
+    }
+  }, [copyId, side, onSaved]);
 
   // load the full-resolution photo's pixels
   useEffect(() => {
@@ -584,17 +618,31 @@ export default function CenteringEditor({
           setMsg(action === "adjust" ? "Adjustment saved." : "Kept as measured.");
           return current.id;
         }
-        const res = await api.postCentering(copyId, {
-          action,
-          base_id: current.id,
-          outer_quad: action === "adjust" ? quad! : undefined,
-          inner_mm: action === "adjust" ? inner! : undefined,
-          tags,
-          note,
-          corner_grades: action !== "reject" ? cleanGrades(grades) : undefined,
-        });
+        let res;
+        try {
+          res = await api.postCentering(copyId, {
+            action,
+            base_id: current.id,
+            outer_quad: action === "adjust" ? quad! : undefined,
+            inner_mm: action === "adjust" ? inner! : undefined,
+            tags,
+            note,
+            corner_grades: action !== "reject" ? cleanGrades(grades) : undefined,
+            ...safeFields(stage === "inner" ? "inner" : "both"),
+          });
+        } catch (e) {
+          const o = saveOutcome(e);
+          if (o.kind === "conflict") setConflict(o.conflict!);
+          else setMsg(o.message);
+          return null;
+        }
+        const o = saveOutcome(res);
         onSaved(res.measurements);
-        setMsg(action === "adjust" ? "Adjustment saved." : action === "accept" ? "Accepted." : "Marked unmeasurable.");
+        if (o.kind !== "saved") {
+          setMsg(o.message);
+          return null;
+        }
+        setMsg(action === "adjust" ? "Adjustment saved ✓" : action === "accept" ? "Accepted ✓" : "Marked unmeasurable ✓");
         return res.id;
       } catch (e) {
         setMsg(String(e));
@@ -603,7 +651,7 @@ export default function CenteringEditor({
         setSaving(false);
       }
     },
-    [current, copyId, quad, inner, tags, note, grades, onSaved, saveTo],
+    [current, copyId, quad, inner, tags, note, grades, onSaved, saveTo, safeFields, stage],
   );
 
   if (!imagePath) return <div className="text-xs text-muted">No {side} photo stored yet.</div>;
@@ -665,6 +713,7 @@ export default function CenteringEditor({
             <button className={btn} onClick={() => setPv({ ...pv, z: Math.min(40, pv.z * 1.5) })}>+</button>
             <button className={btn} onClick={() => setPv({ ...pv, z: Math.max(1, pv.z / 1.5) })}>−</button>
             <Nudge disabled={selCorner === null} onNudge={nudgeCorner} />
+            {!saveTo && <EvidenceChip edge="outer" value={evidence.outer} onClick={() => setEvidence((v) => ({ ...v, outer: nextEvidence(v.outer) }))} />}
           </div>
           <div className="text-[10px] text-muted mt-0.5">
             drag a corner onto the cut edge · wheel = zoom, drag empty space = pan · Tab / Shift+Tab = next / previous corner · arrows = 1 px (Shift 10)
@@ -706,6 +755,9 @@ export default function CenteringEditor({
             <button className={btn} onClick={() => setRv({ ...rv, z: Math.max(1, rv.z / 1.5) })}>−</button>
             <Nudge disabled={!selLine} axis={selLine === "top" || selLine === "bottom" ? "y" : "x"}
               onNudge={(dx, dy) => nudgeLine(selLine === "left" || selLine === "right" ? dx : dy)} />
+            {!saveTo && SIDES.map((s) => (
+              <EvidenceChip key={s} edge={s} value={evidence[s]} onClick={() => setEvidence((v) => ({ ...v, [s]: nextEvidence(v[s]) }))} />
+            ))}
           </div>
           <div className="text-[10px] text-muted mt-0.5">
             drag a green line onto the inner border · Tab / Shift+Tab = next / previous line · 1 nudge = 1 photo pixel ({(1 / srcPpmm).toFixed(3)} mm)
@@ -746,13 +798,48 @@ export default function CenteringEditor({
               <button
                 disabled={!current || !quad || confirming}
                 onClick={async () => {
-                  if (!outerChanged || !current) { onStageDone?.("outer", "approved", { quad }); return; }
+                  if (!current) return;
+                  setConflict(null);
+                  if (!outerChanged) {
+                    // the outer edge as it is: who looked, and on what evidence (no lines move)
+                    setConfirming(true);
+                    setMsg("saving…");
+                    try {
+                      const res = await api.postCentering(copyId, { action: "mark", base_id: current.id, tags, note, ...safeFields("outer") });
+                      const o = saveOutcome(res);
+                      setMsg(o.kind === "saved" ? null : o.message);
+                      if (o.kind === "saved") onStageDone?.("outer", "approved", { quad, evidence: evidence.outer });
+                    } catch (e) {
+                      const o = saveOutcome(e);
+                      if (o.kind === "conflict") { setConflict(o.conflict!); setMsg(null); } else setMsg(o.message);
+                    } finally {
+                      setConfirming(false);
+                    }
+                    return;
+                  }
                   // confirmed outline: the engine re-measures the inner border and corners on it
+                  // (unless a person already set the inner border: then it stays where it is)
                   setConfirming(true);
-                  setMsg("Re-measuring the inner border and corners on your outline…");
+                  setMsg("saving…");
                   try {
-                    const res = await api.postCentering(copyId, { action: "confirm_outer", base_id: current.id, outer_quad: quad!, inner_mm: inner ?? undefined, tags, note });
+                    let res;
+                    try {
+                      res = await api.postCentering(copyId, { action: "confirm_outer", base_id: current.id, outer_quad: quad!, inner_mm: inner ?? undefined, tags, note, ...safeFields("outer") });
+                    } catch (e) {
+                      const o = saveOutcome(e);
+                      if (o.kind === "conflict") { setConflict(o.conflict!); setMsg(null); } else setMsg(o.message);
+                      return;
+                    }
+                    const o = saveOutcome(res);
+                    if (o.kind !== "saved") { onSaved(res.measurements); setMsg(o.message); return; }
                     let ms = res.measurements;
+                    if (res.awaiting_engine === false) {
+                      onSaved(ms);
+                      setMsg("Outer edge saved ✓ (your inner border kept).");
+                      onStageDone?.("outer", "fixed", { quad, confirmed_measurement: res.id, engine_remeasured: false, evidence: evidence.outer });
+                      return;
+                    }
+                    setMsg("Re-measuring the inner border and corners on your outline…");
                     for (let i = 0; i < 30 && !ms.some((m) => m.supersedes === res.id); i++) {
                       await new Promise((r) => setTimeout(r, 2000));
                       ms = (await api.getCentering(copyId)).measurements;
@@ -760,7 +847,7 @@ export default function CenteringEditor({
                     const got = ms.some((m) => m.supersedes === res.id);
                     onSaved(ms);
                     setMsg(got ? "Inner border and corners re-measured on your outline." : "The engine is busy: inner lines kept where they were on the card; it will re-measure shortly.");
-                    onStageDone?.("outer", "fixed", { quad, confirmed_measurement: res.id, engine_remeasured: got });
+                    onStageDone?.("outer", "fixed", { quad, confirmed_measurement: res.id, engine_remeasured: got, evidence: evidence.outer });
                   } catch (e) {
                     setMsg(String(e));
                   } finally {
@@ -808,10 +895,30 @@ export default function CenteringEditor({
               Can't measure this photo
             </button>}
           </div>
-          {msg && <div className="text-xs text-green">{msg}</div>}
+          {saving && <div className="text-xs text-muted">saving…</div>}
+          {conflict && (
+            <div className="text-xs border border-red-400/50 text-red-400 rounded px-2 py-1.5 space-y-1">
+              <div>{conflictText(conflict)} Nothing was saved; your edits are still on screen.</div>
+              <button onClick={() => void reload()} className="border border-red-400/60 rounded px-2 py-0.5 hover:bg-red-500/10">Reload</button>
+            </div>
+          )}
+          {msg && <div className={`text-xs ${msg.includes("✓") || msg.startsWith("Re") || msg.startsWith("Inner") ? "text-green" : "text-yellow"}`}>{msg}</div>}
         </div>
       </div>
     </div>
+  );
+}
+
+const ALL_SEEN: Record<EdgeKey, Evidence> = { outer: "seen", left: "seen", right: "seen", top: "seen", bottom: "seen" };
+
+// One line's evidence: grey while seen, amber when marked not visible (a click cycles it).
+function EvidenceChip({ edge, value, onClick }: { edge: EdgeKey; value: Evidence; onClick: () => void }) {
+  const label = edge === "outer" ? "outer" : edge[0].toUpperCase();
+  return (
+    <button type="button" onClick={onClick} title={`${edge}: ${value}. Not visible? Click to mark how this line was placed (calculated, estimated, unknown).`}
+      className={`text-[10px] border rounded px-1 py-0.5 ml-1 ${value === "seen" ? "border-border text-muted" : "border-yellow text-yellow"}`}>
+      {label}: {value}
+    </button>
   );
 }
 

@@ -79,10 +79,21 @@ export async function checkToken(t: string): Promise<boolean | null> {
   } catch { return null; }
 }
 // what a failed write says: a rejected token points at Settings
+/** An API refusal: the message to show, plus the status and body (e.g. a 409 stale_version's conflict). */
+export class ApiError extends Error {
+  status: number;
+  body: unknown;
+  constructor(message: string, status: number, body: unknown) {
+    super(message);
+    this.status = status;
+    this.body = body;
+  }
+}
+
 function apiError(status: number, err: unknown, fallback: string): Error {
-  if (status === 401) return new Error("Not signed in: use Sign in (top right), or paste the API token under Settings");
-  if (status === 403) return new Error((err as { message?: string }).message ?? "This Google account isn't allowed");
-  return new Error((err as { message?: string }).message ?? fallback);
+  if (status === 401) return new ApiError("Not signed in: use Sign in (top right), or paste the API token under Settings", status, err);
+  if (status === 403) return new ApiError((err as { message?: string }).message ?? "This Google account isn't allowed", status, err);
+  return new ApiError((err as { message?: string }).message ?? fallback, status, err);
 }
 const MARKET_BASE = import.meta.env.VITE_MARKET_API_URL ?? "https://market.futuregadgetlabs.com";
 
@@ -455,8 +466,9 @@ export const api = {
         .catch(() => [])));
     return lists.flat().filter((c) => c.copies > 0).sort((a, b) => b.copies - a.copies);
   },
+  /** saved: true only when the write read back (collectibles-hq#58); a 409 stale_version throws an ApiError with the conflict */
   postCentering: (id: number, req: CenteringAction) =>
-    post<{ id: number; measurements: CenteringMeasurement[] }>(`/v1/copies/${id}/centering`, req),
+    post<{ id: number; measurements: CenteringMeasurement[]; saved?: boolean; version?: number; awaiting_engine?: boolean; message?: string }>(`/v1/copies/${id}/centering`, req),
 
   // Market tracker (read-only, no auth needed)
   getGradedMarket: (displayKey: string) =>
