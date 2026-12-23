@@ -2,7 +2,7 @@ import type {
   ProfileApplyResult,
   CopyInspections, InspectionFeedback, InspectionFeedbackIn,
   PairsResp, PairDetail, PhotoType,
-  BatchDetail, BatchLayout, GraderReport, ReportSet, AuditCopy, AIBudget, AIRush, CompletionResp, InnerMM, Quad, BatchSummary, CenteringAnalytics, CenteringOdds, CardHit, SettingValue, RawFeedback, RawCalibration, ConditionReview, ConditionFindings, ConditionMark, CornerReadings,
+  BatchDetail, BatchLayout, GraderReport, ReportSet, AuditCopy, AIBudget, AIRush, CompletionResp, InnerMM, Quad, BatchSummary, CenteringAnalytics, CenteringOdds, CardHit, SettingValue, RawFeedback, RawCalibration, ConditionReview, ConditionFindings, ConditionMark, CornerReadings, DuplicateDryRun, DuplicateCandidate,
   Card,
   CardDetail,
   CertRow,
@@ -388,11 +388,16 @@ export const api = {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   autoActions: () => get<{ categories: any[] }>(`/v1/auto-actions`),
   restoreCopy: (id: number, note = "") => post<{ restored: boolean }>(`/v1/copies/${id}/restore`, { note }),
-  getCondition: (id: number) => get<{ reviews: ConditionReview[]; issues: Record<string, Record<string, boolean>>; parts: Record<string, Record<string, boolean>> }>(`/v1/copies/${id}/condition`),
+  /** blind: nothing that can reveal the grade (no AI reviews, no notes) */
+  getCondition: (id: number, opts?: { blind?: boolean }) => get<{ reviews: ConditionReview[]; issues: Record<string, Record<string, boolean>>; parts: Record<string, Record<string, boolean>>; blind?: boolean }>(`/v1/copies/${id}/condition${opts?.blind ? "?blind=1" : ""}`),
   /** per-corner readings (off-round, radius, worst corner, the photo's px/mm) */
   getCornerReadings: (id: number) => get<CornerReadings>(`/v1/copies/${id}/corner-readings`),
-  postCondition: (id: number, body: { by: "user"; findings: ConditionFindings; photo_ok?: boolean; note?: string; marks?: ConditionMark[] }) =>
-    post<{ id: number; corners_clean: boolean; edges_clean: boolean }>(`/v1/copies/${id}/condition`, body),
+  postCondition: (id: number, body: { by: "user"; findings: ConditionFindings; photo_ok?: boolean; note?: string; marks?: ConditionMark[]; blind?: boolean }) =>
+    post<{ id: number; corners_clean: boolean | null; edges_clean: boolean | null }>(`/v1/copies/${id}/condition`, body),
+  // repeat slabs by back image
+  duplicateDryRun: () => get<DuplicateDryRun>(`/v1/duplicates/image-dry-run`),
+  duplicateCandidates: (status: "open" | "same" | "different" | "all" = "open") => get<{ candidates: DuplicateCandidate[] }>(`/v1/duplicates/candidates?status=${status}`),
+  decideDuplicate: (id: number, decision: "same" | "different") => post<{ id: number; status: string }>(`/v1/duplicates/candidates/${id}`, { decision }),
   /** an image from an API path that needs the sign-in (private copies such
    * as in-hand scans answer 404 without it, and <img> can't send it): fetched
    * with auth, returned as a local object URL; cached per URL */

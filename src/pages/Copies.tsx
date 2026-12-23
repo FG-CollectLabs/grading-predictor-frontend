@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api, imageUrl } from "../api";
 import type { CenteringBrief, CopyList, CopyRow } from "../types";
+import { blindPref, queueParams, sanitizeQueue } from "../lib/blind";
+import { TIER_HINT } from "../lib/photoTier";
 
 // Browse every copy (feed + intake) with filters for photos, triage and
 // review state. Filters live in the URL so the review page can walk the same
@@ -148,7 +150,16 @@ export default function Copies() {
     }
   };
 
+  // back from a blind review: the queue's hidden filters return to the URL
   useEffect(() => {
+    if (params.has("qk")) setParams(new URLSearchParams(queueParams(params.toString())), { replace: true });
+  }, [params, setParams]);
+  // the corners / edges queues (collectibles-hq#60): photo tiers, and blind review by default
+  const condQueue = station === "corners" || station === "edges";
+  const blindList = condQueue && blindPref();
+
+  useEffect(() => {
+    if (params.has("qk")) return;
     const p = new URLSearchParams(params);
     p.set("limit", String(PAGE));
     setLoading(true);
@@ -187,12 +198,15 @@ export default function Copies() {
   };
 
   // The review page keeps the list's filters (minus paging) for "Save & next".
-  const listQuery = (() => {
-    const p = new URLSearchParams(params);
+  // In blind mode the filters that could name the grade go to sessionStorage, not the URL.
+  const paramStr = params.toString();
+  const listQuery = useMemo(() => {
+    const p = new URLSearchParams(paramStr);
     p.delete("offset");
     const s = p.toString();
+    if (blindList) return sanitizeQueue(s).url;
     return s ? `?${s}` : "";
-  })();
+  }, [paramStr, blindList]);
 
   return (
     <div>
@@ -216,6 +230,13 @@ export default function Copies() {
         <ChipRow label="Review" opts={REVIEW} value={params.get("review") ?? ""} counts={countFor} onPick={(v) => set("review", v)} />
         <ChipRow label="Photos" opts={PHOTOS} value={params.get("photos") ?? ""} counts={countFor} onPick={(v) => set("photos", v)} />
         <ChipRow label="Centering" opts={CENTERING} value={params.get("centering") ?? ""} counts={{}} onPick={(v) => set("centering", v)} />
+        {condQueue && (
+          <>
+            <ChipRow label="Photo tier" opts={TIERS} value={params.get("tier") ?? ""}
+              counts={{ A: data?.tier_counts?.A, B: data?.tier_counts?.B, C: data?.tier_counts?.C, none: data?.tier_counts?.none }} onPick={(v) => set("tier", v)} />
+            <ChipRow label="Order" opts={SORTS} value={params.get("sort") ?? ""} counts={{}} onPick={(v) => set("sort", v)} />
+          </>
+        )}
         <div className="flex flex-wrap gap-2 items-center">
           <Select opts={TRIAGE} value={params.get("triage") ?? ""} onChange={(v) => set("triage", v)} />
           <Select opts={GRADERS} value={params.get("grader") ?? ""} onChange={(v) => set("grader", v)} />
@@ -277,7 +298,8 @@ export default function Copies() {
 
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-3">
         {data?.items.map((c) => (
-          <CopyTile key={c.id} copy={c} query={listQuery} catalog={station === "card"}
+          <CopyTile key={c.id} copy={c} query={listQuery} catalog={station === "card"} blind={blindList}
+            tier={condQueue ? data.tiers?.[String(c.id)] ?? null : undefined}
             selected={bulk ? selected.has(c.id) : undefined} onToggle={(shift) => toggle(c.id, shift)} />
         ))}
       </div>
@@ -369,8 +391,17 @@ export function StatusBadge({ copy }: { copy: Pick<CopyRow, "triage_status" | "n
   return <span className={`border rounded px-1.5 py-0.5 text-[10px] ${color[copy.triage_status]}`}>{text}</span>;
 }
 
-function CopyTile({ copy, query, catalog, selected, onToggle }: {
+const TIERS: Opt[] = [
+  { value: "", label: "any" }, { value: "A", label: "A ≥ 15 px/mm" }, { value: "B", label: "B 10-15" }, { value: "C", label: "C < 10" }, { value: "none", label: "no outline" },
+];
+const SORTS: Opt[] = [{ value: "", label: "tier A first (grades mixed)" }, { value: "newest", label: "newest" }];
+
+function CopyTile({ copy, query, catalog, selected, onToggle, blind, tier }: {
   copy: CopyRow; query: string; catalog?: boolean; selected?: boolean; onToggle?: (shift: boolean) => void;
+  /** blind corners / edges queue: nothing that names the grade */
+  blind?: boolean;
+  /** photo tier on the corners / edges queues (null = no outline) */
+  tier?: "A" | "B" | "C" | null;
 }) {
   return (
     <Link
@@ -387,7 +418,8 @@ function CopyTile({ copy, query, catalog, selected, onToggle }: {
         >✓</button>
       )}
       <div className="grid grid-cols-2 gap-1">
-        <Thumb path={copy.front_image} label="front" />
+        {blind ? <div className="aspect-[5/7] rounded bg-bg border border-border flex items-center justify-center text-[9px] text-muted text-center">slab label hidden</div>
+          : <Thumb path={copy.front_image} label="front" />}
         {catalog ? <CatalogThumb url={copy.card_image ?? null} /> : <Thumb path={copy.back_image} label="back" />}
       </div>
       <div className="min-w-0">
@@ -396,20 +428,25 @@ function CopyTile({ copy, query, catalog, selected, onToggle }: {
           {copy.set_name} · #{copy.card_number}{copy.language ? ` · ${copy.language}` : ""}
         </div>
         <div className="flex items-center justify-between mt-1 gap-1">
-          <span className="text-[11px] font-semibold">{gradeText(copy)}</span>
+          {blind ? <span className="text-[11px] text-muted">blind</span> : <span className="text-[11px] font-semibold">{gradeText(copy)}</span>}
+          {tier !== undefined && (
+            <span className="text-[10px] border border-border rounded px-1" title={tier ? TIER_HINT[tier] : "no measured outline"}>{tier ? `tier ${tier}` : "no tier"}</span>
+          )}
           <StatusBadge copy={copy} />
         </div>
-        <div className="text-[10px] text-muted font-mono mt-0.5 truncate">
-          {copy.cert_number || "no cert"}
-          {copy.cert_source && copy.cert_number ? ` · ${copy.cert_source}` : ""}
-        </div>
+        {!blind && (
+          <div className="text-[10px] text-muted font-mono mt-0.5 truncate">
+            {copy.cert_number || "no cert"}
+            {copy.cert_source && copy.cert_number ? ` · ${copy.cert_source}` : ""}
+          </div>
+        )}
         {(copy.front_centering || copy.back_centering) && (
           <div className="text-[10px] font-mono mt-0.5 flex gap-2">
             <CenteringChip label="F" c={copy.front_centering} />
             <CenteringChip label="B" c={copy.back_centering} />
           </div>
         )}
-        {copy.flags.length > 0 && (
+        {!blind && copy.flags.length > 0 && (
           <div className="flex flex-wrap gap-1 mt-1">
             {copy.flags.map((f) => (
               <span key={f} className="text-[9px] text-muted border border-border rounded px-1">{FLAG_LABELS[f] ?? f}</span>
