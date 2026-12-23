@@ -265,6 +265,20 @@ export interface CopyList {
   items: CopyRow[];
   total: number;
   counts?: { needs_review: number; unreviewed: number; reviewed: number; both_photos: number };
+  // corners / edges station lists (collectibles-hq#60): each copy's photo tier (absent = none)
+  tiers?: Record<string, "A" | "B" | "C">;
+  tier_counts?: Partial<Record<"A" | "B" | "C" | "none", number>>;
+}
+
+// repeat slabs by back image (backend dedupe_image.go, collectibles-hq#60)
+export interface DuplicatePair {
+  copy_id: number; duplicate_of: number; distance: number;
+  card_id: number; card_name: string; grader: string; grade: number | null; grade_label: string;
+}
+export interface DuplicateDryRun { enabled: boolean; merges: DuplicatePair[]; candidates: DuplicatePair[]; hashed: number; groups: number }
+export interface DuplicateCandidate {
+  id: number; copy_id: number; other_id: number; distance: number; status: "open" | "same" | "different";
+  created_at: string; decided_by: string | null; decided_at: string | null;
 }
 
 export interface CopyPhoto {
@@ -678,6 +692,12 @@ export interface ConditionReview {
   id: number; placed_by: string; findings: ConditionFindings; corners_clean: boolean | null; edges_clean: boolean | null;
   photo_ok: boolean | null; confidence: number | null; note: string | null; created_at: string;
   marks?: ConditionMark[];
+  // collectibles-hq#60: full = saved with unchecked rows left out; legacy = a person's review from
+  // before (its none rows were never checked); null = AI. Optional: older backends don't send them.
+  level?: "full" | "legacy" | null;
+  blind?: boolean | null;
+  px_per_mm?: Partial<Record<"front" | "back", number>> | null;
+  min_visible_mm?: Partial<Record<"front" | "back", number>> | null;
 }
 // GET /v1/copies/{id}/corner-readings (backend corner_readings.go): the corner
 // check's per-corner readings from the measurement the odds use. Every field
@@ -689,17 +709,24 @@ export interface CornerReading {
 export interface CornerReadingPhoto {
   width_px?: number | null; height_px?: number | null;
   px_per_mm?: number | null; engine_px_per_mm?: number | null; tile_px_per_mm?: number; tile_upsample?: number | null;
+  min_visible_mm?: number | null;
 }
 export interface CornerReadingSide {
   measurement_id?: number; status?: string; detector_version?: string; corners_on?: string;
   corners?: CornerReading[]; worst?: { name: string; roundness_rms_mm: number } | null; not_found?: number;
   photo?: CornerReadingPhoto;
 }
-export interface CornerReadings { copy_id?: number; sides?: Partial<Record<"front" | "back", CornerReadingSide>> }
+export interface CornerReadings {
+  copy_id?: number; sides?: Partial<Record<"front" | "back", CornerReadingSide>>;
+  /** photo sharpness tier from the worse side (collectibles-hq#60); null = no outline */
+  tier?: "A" | "B" | "C" | null;
+}
 // where an issue is: a circle on that part's inspection tile (fractions: x, r of its width, y of its height)
 export interface ConditionMark {
   side: "front" | "back"; kind: "corners" | "edges"; part: string; issue?: string; severity?: string;
   x: number; y: number; r: number; note?: string;
+  // filled in by the backend (collectibles-hq#60): diameter in mm, curve / straight, and the defect
+  size_mm?: number; defect?: string; zone?: "curve" | "straight";
 }
 
 // ── batch scans (many loose cards per flatbed sheet) ──

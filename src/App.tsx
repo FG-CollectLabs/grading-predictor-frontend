@@ -8,6 +8,7 @@ import Intake from "./pages/Intake";
 import IntakeByCert from "./pages/IntakeByCert";
 import Copies from "./pages/Copies";
 import CopyReview from "./pages/CopyReview";
+import RepeatSlabs from "./pages/RepeatSlabs";
 
 import Factory from "./pages/Factory";
 import ReviewHistory from "./pages/ReviewHistory";
@@ -126,6 +127,7 @@ export default function App() {
             <Route path="/factory" element={<FactoryShell><Factory /></FactoryShell>} />
             <Route path="/factory/history" element={<FactoryShell><ReviewHistory /></FactoryShell>} />
             <Route path="/factory/references" element={<FactoryShell><References /></FactoryShell>} />
+            <Route path="/factory/duplicates" element={<FactoryShell><RepeatSlabs /></FactoryShell>} />
             <Route path="/templates" element={<TemplatesHome />} />
             <Route path="/templates/set/:game/:code" element={<TemplatesSet />} />
             <Route path="/templates/frame" element={<FrameTemplates />} />

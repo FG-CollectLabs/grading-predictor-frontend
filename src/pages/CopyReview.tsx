@@ -9,6 +9,7 @@ import AIRushButton from "../components/AIRushButton";
 import CopySummary from "../components/CopySummary";
 import CopyOdds from "../components/CopyOdds";
 import { FLAG_LABELS, StatusBadge, gradeText } from "./Copies";
+import { blindPref, isBlindStep, queueParams, sanitizeQueue, setBlindPref } from "../lib/blind";
 
 // Pre-grading review of one copy, step by step, in the factory's order:
 //   0 correct card · 1 grade/grader · 2 cert · 3 front/back photos ·
@@ -68,6 +69,11 @@ export default function CopyReview() {
   const [note, setNote] = useState("");
   // bumped when an AI rush finishes: the corners / edges step reloads its findings
   const [aiTick, setAiTick] = useState(0);
+  // blind mode (collectibles-hq#60 R19): on the corners / edges steps nothing names the grade
+  // until that step is saved on this visit
+  const [blindOn, setBlindOn] = useState(blindPref);
+  const [savedSteps, setSavedSteps] = useState<Set<string>>(new Set());
+  useEffect(() => setSavedSteps(new Set()), [copyId]);
 
   const loadCopy = useCallback(async () => {
     const c = await api.getCopy(copyId);
@@ -121,6 +127,15 @@ export default function CopyReview() {
   // that station's steps are asked for, then the next copy in the list opens.
   const focusStation = new URLSearchParams(search).get("station");
   const [focus, setFocus] = useState(true);
+  // blind while this step isn't saved; also while the copy is still opening from a corners / edges queue
+  const blind = isBlindStep(blindOn, active, savedSteps.has(active))
+    || (blindOn && !steps && (focusStation === "corners" || focusStation === "edges"));
+  // the queue's grade, grader, label… filters leave the URL (they'd name the grade)
+  useEffect(() => {
+    if (!blind) return;
+    const { url, stored } = sanitizeQueue(search);
+    if (stored !== undefined) navigate(`/copies/${copyId}${url}`, { replace: true });
+  }, [blind, search, copyId, navigate]);
   const acted = useRef(false);   // a decision was made on this page (not just loaded)
 
   const record = useCallback(
@@ -159,7 +174,7 @@ export default function CopyReview() {
   // the list the next copy comes from, fetched as soon as this copy opens so
   // "next" doesn't wait on it after the save
   const listParams = useCallback(() => {
-    const p = new URLSearchParams(search);
+    const p = new URLSearchParams(queueParams(search));
     p.set("limit", "60");
     p.delete("offset");
     return p;
@@ -398,7 +413,7 @@ export default function CopyReview() {
       <div className="flex items-center gap-2 mb-3 text-xs text-muted">
         <Link to={`/copies${search}`} className="hover:text-accent">← Copies</Link>
         <span className="text-border">/</span>
-        <Link to={`/cards/${copy.card_id}`} className="hover:text-accent">{copy.card_name}</Link>
+        {blind ? <span>{copy.card_name}</span> : <Link to={`/cards/${copy.card_id}`} className="hover:text-accent">{copy.card_name}</Link>}
         <span className="text-border">/</span>
         <span className="text-[#e6edf3]">copy #{copy.id}</span>
         <Link to="/factory/history" className="ml-auto hover:text-accent">my review history →</Link>
@@ -409,23 +424,23 @@ export default function CopyReview() {
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2">
             <h1 className="text-lg font-semibold">{copy.card_name}</h1>
-            <StatusBadge copy={copy} />
+            {!blind && <StatusBadge copy={copy} />}
             <span className="text-xs text-muted">{copy.set_name} · #{copy.card_number}{copy.language ? ` · ${copy.language}` : ""}</span>
-            <span className="text-sm font-semibold">{gradeText(copy)}</span>
+            {blind ? <span className="text-xs text-muted">blind review: the grade shows after you save</span> : <span className="text-sm font-semibold">{gradeText(copy)}</span>}
           </div>
-          {copy.source_title && (
+          {!blind && copy.source_title && (
             <div className="text-xs text-muted truncate" title={copy.source_title}>
               “{copy.source_title}” {copy.source_ref && <a href={copy.source_ref} target="_blank" rel="noreferrer" className="text-accent hover:underline">listing ↗</a>}
             </div>
           )}
         </div>
-        {flags.length > 0 && (
+        {!blind && flags.length > 0 && (
           <div className="flex flex-wrap gap-1">
             {flags.map((f) => <span key={f} className="text-[10px] text-orange-300 border border-orange-300/30 rounded px-1.5">{FLAG_LABELS[f] ?? f}</span>)}
           </div>
         )}
-        <AIRushButton copyId={copy.id} onDone={reloadAll} />
-        <CopySummary copy={copy} centering={centering} />
+        {!blind && <AIRushButton copyId={copy.id} onDone={reloadAll} />}
+        {!blind && <CopySummary copy={copy} centering={centering} />}
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-[260px_1fr] gap-4">
@@ -492,14 +507,20 @@ export default function CopyReview() {
               )}
             </div>
           </div>
-          <CopyOdds copyId={copy.id} refreshKey={oddsKey} />
-          <History steps={steps} />
+          {!blind && <CopyOdds copyId={copy.id} refreshKey={oddsKey} />}
+          {!blind && <History steps={steps} />}
         </div>
 
         {/* ── the active step ───────────────────────────────────────────── */}
         <div className="min-w-0">
           {error && <div className="text-red-400 text-xs mb-2">{error}</div>}
           <StepHeader step={STEPS.find((s) => s.id === active)!} decision={decided.get(active)?.decision} machine={machine(active)} />
+          {(active === "corners" || active === "edges") && (
+            <label className="flex items-center gap-1.5 text-[11px] text-muted mb-2 cursor-pointer" title="hide the grade, the listing and the AI's call until you save this step">
+              <input type="checkbox" checked={blindOn} onChange={(e) => { setBlindOn(e.target.checked); setBlindPref(e.target.checked); }} />
+              Blind: {blindOn ? "on" : "off"}
+            </label>
+          )}
 
           {active === "card" && (
             <StepBody
@@ -714,7 +735,8 @@ export default function CopyReview() {
           })}
 
           {(active === "corners" || active === "edges") && (
-            <ConditionStep key={`${active}-${aiTick}`} kind={active} copyId={copy.id} version={centering.filter((m) => m.status !== "superseded").map((m) => m.id).join("-")}
+            <ConditionStep key={`${active}-${aiTick}-${blindOn ? "b" : "o"}`} kind={active} copyId={copy.id} version={centering.filter((m) => m.status !== "superseded").map((m) => m.id).join("-")}
+              blind={blind} revealText={gradeText(copy)} onSaved={() => setSavedSteps((s) => new Set(s).add(active))}
               onDone={(decision, info) => record(active, decision, { payload: info })} />
           )}
 

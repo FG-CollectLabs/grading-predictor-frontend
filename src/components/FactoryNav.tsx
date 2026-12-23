@@ -11,6 +11,7 @@ const ITEMS: { to: string; label: string; hint: string }[] = [
   { to: "/factory/batch", label: "Batch scans", hint: "flatbed sheets of loose cards" },
   { to: "/factory/scans", label: "Pull scans", hint: "copies waiting on the grader's scans" },
   { to: "/factory/auto", label: "Automatic decisions", hint: "what the machines passed on their own" },
+  { to: "/factory/duplicates", label: "Repeat slabs", hint: "the same slab listed twice: image matching dry run and unsure matches" },
   { to: "/factory/references", label: "References", hint: "card images the engine aligns to" },
 ];
 
