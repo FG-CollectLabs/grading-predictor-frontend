@@ -8,6 +8,7 @@
 
 import { useEffect, useState } from "react";
 import type { Auth, User } from "firebase/auth";
+import { getAISession } from "./aiSession";
 
 const BASE = import.meta.env.VITE_API_URL ?? "http://localhost:8084";
 
@@ -67,6 +68,8 @@ export function currentSession(): Session | null {
 // The signed-in person's ID token (null when signed out or sign-in isn't
 // configured). Firebase refreshes it when it's near expiry.
 export async function idToken(): Promise<string | null> {
+  // collectibles-hq#168: while an AI session is on, no request carries a person's sign-in
+  if (getAISession()) return null;
   await firebaseAuth();
   if (!user) return null;
   try {
@@ -88,6 +91,7 @@ export function authReady(): Promise<void> {
 }
 
 export async function signIn(): Promise<void> {
+  if (getAISession()) throw new Error("End the AI session first: an AI session never signs in with Google");
   const auth = await firebaseAuth();
   if (!auth) throw new Error("Sign-in isn't configured on the API");
   const { GoogleAuthProvider, signInWithPopup, signInWithRedirect } = await import("firebase/auth");

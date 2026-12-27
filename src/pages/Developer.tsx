@@ -469,6 +469,15 @@ function Infra() {
           <div>Private copies (in-hand scans) answer 404 without auth.</div>
         </div>
       </Section>
+      <Section title="AI sessions" lead="collectibles-hq#168: an AI working on this site saves as itself, never as a person.">
+        <div className="text-xs text-muted bg-surface border border-border rounded-md p-3 leading-relaxed space-y-1">
+          <div><b className="text-[#e6edf3]">Its own token.</b> An AI uses AI_SESSION_TOKEN (Settings › AI session), never the admin token or a Google sign-in. Who saved something comes from the token: the AI's saves are stored as ai_session:&lt;model&gt;:&lt;session&gt; whatever the request body says, and lists show "AI (model, session)".</div>
+          <div><b className="text-[#e6edf3]">Use a separate browser profile</b> for AI sessions, with no Google sign-in and no saved admin token. A session that can reach a browser where you're signed in could act as you. Starting a session signs this browser out of Google and removes its saved admin token; while it's on, every request carries only the AI token.</div>
+          <div><b className="text-[#e6edf3]">What it can't do</b> (403 google_sign_in_required): activate, deactivate or approve templates, delete templates, cards, certs and batch scans, bulk review, relabel, confirm AI lines, mark old saves; review or restore outline revisions, change settings, start AI or batch work, save generic templates or layout profiles. The first group needs a person's Google sign-in; the admin token can't do it either.</div>
+          <div><b className="text-[#e6edf3]">AI lines don't count</b> for the golden set, templates or tuning until a person presses Confirm AI lines on the copy. Settings › AI records marks older saves an AI made under a person's name (dry run first).</div>
+          <div><b className="text-[#e6edf3]">Known gap:</b> a session that also holds the admin app's token can still reach the routes that token opens. Keep AI sessions away from other tokens.</div>
+        </div>
+      </Section>
       <Section title="Known risks & backlog" lead="From incidents; details in infra/docs/backlog.md.">
         <ul className="text-xs space-y-1.5 list-disc pl-5">
           <li><b>No database backups.</b> grading_predictor exists only on LXC 102's disk. Planned: nightly pg_dump to the NAS, 14 days kept, restore tested.</li>

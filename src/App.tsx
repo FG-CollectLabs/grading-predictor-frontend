@@ -31,6 +31,8 @@ import Settings from "./pages/Settings";
 import { GraderReportPage, GraderReportsIndex } from "./pages/GraderReports";
 import Completion from "./pages/Completion";
 import AccountButton from "./components/AccountButton";
+import AISessionBanner from "./components/AISessionBanner";
+import AIRecords from "./pages/AIRecords";
 import Developer from "./pages/Developer";
 import GraderAnalytics from "./pages/GraderAnalytics";
 import ListingVsScan from "./pages/ListingVsScan";
@@ -109,6 +111,7 @@ export default function App() {
     <HashRouter>
       <div className="min-h-screen bg-bg text-[#e6edf3] font-mono text-sm">
         <Header />
+        <AISessionBanner />
         <main className="px-6 py-6">
           <Routes>
             <Route path="/" element={<Games />} />
@@ -153,6 +156,7 @@ export default function App() {
             <Route path="/grader-analytics/reports/:scope" element={<GraderReportPage />} />
             <Route path="/developer" element={<Developer />} />
             <Route path="/settings" element={<Settings />} />
+            <Route path="/settings/ai-records" element={<AIRecords />} />
           </Routes>
         </main>
       </div>

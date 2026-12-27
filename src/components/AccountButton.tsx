@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { signIn, signOut, useAuth } from "../lib/auth";
+import { useAISession } from "./AISessionBanner";
 
 // Sign in with Google (allowlisted accounts act as admin on the API). Hidden
 // until the API says sign-in is configured.
@@ -7,7 +8,9 @@ export default function AccountButton({ className = "" }: { className?: string }
   const { available, session } = useAuth();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  if (!available) return null;
+  // collectibles-hq#168: an AI session never signs in with Google (the banner has End session)
+  const ai = useAISession();
+  if (!available || ai) return null;
   const run = (f: () => Promise<void>) => {
     setBusy(true);
     setErr(null);

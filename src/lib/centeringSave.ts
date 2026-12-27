@@ -2,6 +2,7 @@
 // answer means, and the evidence a person gives each line. Plain functions (no React) so they're
 // tested in centeringSave.test.ts.
 import type { CenteringMeasurement } from "../types";
+import { actorText, type AILabel } from "./aiSession";
 
 export type Evidence = "seen" | "calculated" | "estimated" | "unknown";
 export type EdgeKey = "outer" | "left" | "right" | "top" | "bottom";
@@ -16,6 +17,9 @@ export interface CenteringConflict {
   set_by: string;
   by: string;
   saved_at: string | null;
+  /** collectibles-hq#168: who saved it, from the token (older backends leave these out) */
+  actor?: string;
+  ai?: AILabel | null;
   current?: { outer_quad?: number[][] | null; inner_mm?: Record<string, number> | null; status?: string; placed_by?: string };
 }
 
@@ -58,14 +62,16 @@ const lineName = (e: string) => (e === "outer" ? "outer edge" : `${e} line`);
 
 /** "Saved meanwhile by Phil (AI assistant) at 17:41: outer edge, left line changed." */
 export function conflictText(c: CenteringConflict): string {
-  const ai = c.set_by === "ai_assistant" ? " (AI assistant)" : "";
+  // the token decides who saved it (collectibles-hq#168); an old conflict reads set_by as before
+  const name = c.actor === "ai" || c.actor === "engine" ? actorText(c.actor, c.ai, c.by) : who(c.by ?? "");
+  const ai = !c.actor && c.set_by === "ai_assistant" ? " (AI assistant)" : "";
   let at = "";
   if (c.saved_at) {
     const d = new Date(c.saved_at);
     if (!Number.isNaN(d.getTime())) at = ` at ${d.toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}`;
   }
   const what = c.changed?.length ? `${c.changed.map(lineName).join(", ")} changed` : "no line differs from yours, but it's a newer save";
-  return `Saved meanwhile by ${who(c.by ?? "")}${ai}${at}: ${what}.`;
+  return `Saved meanwhile by ${name}${ai}${at}: ${what}.`;
 }
 
 /** The evidence chip's cycle: seen by default, a click marks a line not visible. */
@@ -84,4 +90,24 @@ export const STEP_EDGES: Record<SaveStep, EdgeKey[]> = {
 /** Every line of the step, seen: a person's confirmed line is seen unless they say otherwise. */
 export function defaultEvidence(step: SaveStep): Partial<Record<EdgeKey, Evidence>> {
   return Object.fromEntries(STEP_EDGES[step].map((e) => [e, "seen"])) as Partial<Record<EdgeKey, Evidence>>;
+}
+
+export type EdgeSaveMode = "keep" | "remeasure";
+
+/** R11: an outer-edge save keeps the inner lines when any of them wasn't the engine's (a person or
+ * the AI set it); over the engine's own lines it asks the engine to measure again. */
+export function defaultEdgeSaveMode(row: Pick<CenteringMeasurement, "edge_review"> | null | undefined): EdgeSaveMode {
+  const er = (row?.edge_review ?? null) as Record<string, { set_by?: string } | undefined> | null;
+  if (!er) return "remeasure";
+  for (const e of STEP_EDGES.inner) {
+    const by = er[e]?.set_by;
+    if (by && by !== "engine") return "keep";
+  }
+  return "remeasure";
+}
+
+/** R14: the line that stays under the save buttons until the next save. */
+export function saveStatusText(o: Pick<SaveOutcome, "kind" | "message">): string {
+  if (o.kind === "saved") return "Saved";
+  return `Failed: ${o.message || "the save failed"}`;
 }

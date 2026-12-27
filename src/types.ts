@@ -359,9 +359,17 @@ export interface CenteringMeasurement {
   created_at: string;
   /** collectibles-hq#58: who made the row, and per line who set it on what evidence (older backends: absent) */
   set_by?: "engine" | "me" | "ai_assistant";
-  edge_review?: Record<string, { set_by: string; evidence: string; by?: string; at?: string }>;
+  edge_review?: Record<string, { set_by: string; evidence: string; by?: string; at?: string; actor?: string; ai_label?: string }> | null;
   corners?: EngineCorner[];
   corner_grades?: CornerGrades;
+  /** collectibles-hq#168 (older backends: absent): who saved it, from the token */
+  actor?: string;
+  ai?: { model: string; session: string } | null;
+  /** the inner lines as photo pixels [TL,TR,BR,BL], kept when only the cut moved (R11) */
+  art_quad_px?: Quad | null;
+  /** lines a person confirmed (R9), and AI lines nobody has confirmed yet */
+  person_confirmed?: Record<string, { by: string; at: string }>;
+  ai_unconfirmed?: string[];
 }
 export type CornerName = "top_left" | "top_right" | "bottom_right" | "bottom_left";
 export interface EngineCorner {
@@ -392,6 +400,8 @@ export interface CenteringAction {
   evidence?: Partial<Record<"outer" | "left" | "right" | "top" | "bottom", "seen" | "calculated" | "estimated" | "unknown">>;
   outer_quad?: Quad;
   inner_mm?: InnerMM;
+  /** collectibles-hq#168 R11: on an outer save, keep the inner lines where they are on the photo or ask the engine */
+  inner_lines?: "keep" | "remeasure";
   tags: string[];
   note: string;
   corner_grades?: CornerGrades;
@@ -484,6 +494,9 @@ export interface ReviewStepState {
   tags: string[];
   decided_by: string;
   decided_at: string;
+  /** collectibles-hq#168 (older backends: absent) */
+  actor?: string;
+  ai?: { model: string; session: string } | null;
 }
 
 export interface ReviewEvent {
@@ -496,6 +509,9 @@ export interface ReviewEvent {
   payload: Record<string, unknown> | null;
   decided_by: string;
   created_at: string;
+  /** collectibles-hq#168 (older backends: absent) */
+  actor?: string;
+  ai?: { model: string; session: string } | null;
   card_name?: string;
   grader?: string;
   grade?: number | null;
@@ -640,6 +656,8 @@ export interface Prediction {
 export interface TemplateTask {
   card_id: number; card_name: string; set_name: string; card_number: string; language: string | null;
   image_url: string | null; copies: number; copy_id: number; flags: string[];
+  /** collectibles-hq#168: a template being built from a saved front, or one that failed */
+  template_status?: "building" | "failed" | string; template_error?: string | null;
 }
 
 export interface AIJob { task: string; purpose: string; what: string; copies: number; outcomes: Record<string, number> }
@@ -870,6 +888,11 @@ export interface CardTemplate {
   error: string | null;
   created_by: string;
   updated_at: string;
+  /** collectibles-hq#168 (older backends: absent): an AI-made template waits for a person's approval */
+  actor?: string;
+  ai?: { model: string; session: string } | null;
+  approval?: "waiting" | "approved" | "";
+  build_state?: "building" | "ready" | "failed";
 }
 export interface DefineTemplate {
   mode: "frame" | "border";
@@ -1031,4 +1054,81 @@ export interface CopyInspections { current: PhotoInspection | null; history: Pho
 export interface InspectionFeedbackIn {
   kind: "finding" | "missed" | "outcome" | "grade"; finding_index?: number; label?: "right" | "false_alarm" | "cant_tell";
   position?: { side?: "front" | "back"; tile?: string; x: number; y: number }; note?: string; value?: { grader: string; grade: number | string };
+}
+
+// ── AI sessions (collectibles-hq#168) ───────────────────────────────────────
+// Who saved something comes from the token; older backends leave these out.
+
+export type ActorKind = "person" | "ai" | "engine" | "unknown";
+
+export interface AILabel {
+  model: string;
+  session: string;
+}
+
+export interface ActorFields {
+  actor?: ActorKind | string;
+  ai?: AILabel | null;
+}
+
+export interface AuthMe {
+  caller: string;
+  email?: string;
+  actor?: string;
+  via?: string;
+  ai?: AILabel;
+}
+
+export interface ConfirmAIResult {
+  side: string;
+  measurement_id: number;
+  would_confirm: string[];
+  already_confirmed: string[];
+  not_ai: string[];
+  applied: boolean;
+  added: number;
+  golden_set_exclusion_removed?: boolean;
+}
+
+export interface AIMarkItem {
+  target_kind: string;
+  target_id?: number;
+  target_key?: string;
+  edges?: string[];
+  copy_id?: number;
+  card_id?: number;
+  side?: string;
+  already?: boolean;
+  summary?: string;
+}
+
+export interface AIMarkCandidate extends ActorFields {
+  kind: string;
+  target_kind: string;
+  target_id?: number;
+  target_key?: string;
+  copy_id?: number;
+  card_id?: number;
+  side?: string;
+  at: string;
+  stored_by: string;
+  edges?: string[];
+  marked: boolean;
+}
+
+export interface AIMarkPreset {
+  key: string;
+  title: string;
+  items: AIMarkItem[];
+  exclude_copies: number[];
+  note: string;
+}
+
+export interface AIMarksResult {
+  applied: boolean;
+  items: AIMarkItem[];
+  exclusions: { copy_id: number; already: boolean }[];
+  added: number;
+  run_key: string;
+  unchanged: string;
 }

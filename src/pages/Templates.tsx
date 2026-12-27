@@ -39,7 +39,9 @@ export default function Templates() {
               <td><Link to={`/cards/${t.card_id}`} className="hover:text-accent">{t.card_name}</Link>
                 <div className="text-[10px] text-muted">{t.set_name} · #{t.card_number}{t.language ? ` · ${t.language}` : ""}</div></td>
               <td className="font-mono">{t.copies}</td>
-              <td className="text-[10px] text-muted">{t.flags.length ? t.flags.join(", ").replace(/_/g, " ") : "none"}</td>
+              <td className="text-[10px] text-muted">{t.flags.length ? t.flags.join(", ").replace(/_/g, " ") : "none"}
+                {t.template_status === "building" && <div className="text-amber-300">Building template</div>}
+                {t.template_status === "failed" && <div className="text-red-400">Failed: {t.template_error || "the worker couldn't build it"}</div>}</td>
               <td><Link to={`/copies/${t.copy_id}?queue=templates&station=front`} className="text-accent hover:underline">review →</Link></td>
             </tr>
           ))}
