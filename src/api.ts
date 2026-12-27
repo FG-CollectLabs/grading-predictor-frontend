@@ -51,7 +51,9 @@ import type {
   CenteringBandsResponse,
 } from "./types";
 
+import type { AIMarkItem, AIMarkCandidate, AIMarkPreset, AIMarksResult, AuthMe, ConfirmAIResult } from "./types";
 import { authReady, idToken } from "./lib/auth";
+import { aiHeaders, getAISession } from "./lib/aiSession";
 
 const BASE = import.meta.env.VITE_API_URL ?? "http://localhost:8084";
 // The admin token is entered once per browser (Settings → API token) and kept
@@ -92,6 +94,11 @@ export class ApiError extends Error {
 
 function apiError(status: number, err: unknown, fallback: string): Error {
   if (status === 401) return new ApiError("Not signed in: use Sign in (top right), or paste the API token under Settings", status, err);
+  if (status === 403 && (err as { error?: string }).error === "google_sign_in_required") {
+    // collectibles-hq#168: an AI session (or the admin token) can't do this; a person signs in with Google
+    const ai = getAISession() ? " End the AI session first (Settings › AI session)." : "";
+    return new ApiError(`Sign in with Google to do this: the AI session and the admin token can't.${ai}`, status, err);
+  }
   if (status === 403) return new ApiError((err as { message?: string }).message ?? "This Google account isn't allowed", status, err);
   return new ApiError((err as { message?: string }).message ?? fallback, status, err);
 }
@@ -103,15 +110,29 @@ export function imageUrl(path: string): string {
   return `${base}/${path}`;
 }
 
-// the signed-in Google account (any device) first, else this browser's
-// saved token
+// An AI session's token alone while one is on (collectibles-hq#168: never the saved admin token, the
+// build fallback or a Google sign-in, so the AI's work can't be saved as a person's); else the
+// signed-in Google account (any device) first, else this browser's saved token.
 async function bearer(): Promise<string> {
+  const ai = getAISession();
+  if (ai) return ai.token;
   await authReady();
   return (await idToken()) || getToken();
 }
 async function authHeaders(): Promise<Record<string, string>> {
   const t = await bearer();
-  return t ? { Authorization: `Bearer ${t}` } : {};
+  return t ? { Authorization: `Bearer ${t}`, ...aiHeaders() } : {};
+}
+// does the API take this AI token? (who it reads as; null = didn't answer)
+export async function checkAIToken(t: string, model: string, session: string): Promise<AuthMe | false | null> {
+  try {
+    const res = await fetch(`${BASE}/v1/auth/me`, { headers: { Authorization: `Bearer ${t}`, "X-AI-Model": model, "X-AI-Session": session } });
+    if (res.status === 401) return false;
+    if (!res.ok) return null;
+    const me = (await res.json()) as AuthMe;
+    // only the AI session's own token: an admin token pasted here would save the AI's work as Phil's
+    return me.caller === "ai_session" ? me : false;
+  } catch { return null; }
 }
 
 // every GET carries the token when there is one: in-hand scans (private
@@ -473,7 +494,25 @@ export const api = {
   },
   /** saved: true only when the write read back (collectibles-hq#58); a 409 stale_version throws an ApiError with the conflict */
   postCentering: (id: number, req: CenteringAction) =>
-    post<{ id: number; measurements: CenteringMeasurement[]; saved?: boolean; version?: number; awaiting_engine?: boolean; message?: string }>(`/v1/copies/${id}/centering`, req),
+    post<{ id: number; measurements: CenteringMeasurement[]; saved?: boolean; version?: number; awaiting_engine?: boolean; message?: string; inner_lines?: "kept" | "remeasured" | "" }>(`/v1/copies/${id}/centering`, req),
+
+  /** who this browser's requests read as (collectibles-hq#168) */
+  authMe: () => getAuthed<AuthMe>("/v1/auth/me"),
+  checkAIToken,
+  /** R9: a person confirms an AI session's lines (Google sign-in only); a dry run unless apply */
+  confirmAILines: (copyId: number, body: { side: string; version: number; edges?: string[]; apply: boolean }) =>
+    post<ConfirmAIResult>(`/v1/copies/${copyId}/centering/confirm-ai`, body),
+  /** R17: saves in a window stored under a person's name (read only) */
+  aiMarkCandidates: (since?: string, until?: string) => {
+    const q = new URLSearchParams();
+    if (since) q.set("since", since);
+    if (until) q.set("until", until);
+    return getAuthed<{ rows: AIMarkCandidate[]; truncated: boolean; since: string; until: string }>(`/v1/ai-marks/candidates?${q.toString()}`);
+  },
+  aiMarkPresets: () => getAuthed<{ presets: AIMarkPreset[] }>("/v1/ai-marks/presets"),
+  /** R17/R18: mark rows as an AI's (Google sign-in only); a dry run unless apply */
+  postAIMarks: (body: { items: AIMarkItem[]; exclude_copies?: number[]; note?: string; apply: boolean }) =>
+    post<AIMarksResult>("/v1/ai-marks", body),
 
   // Market tracker (read-only, no auth needed)
   getGradedMarket: (displayKey: string) =>

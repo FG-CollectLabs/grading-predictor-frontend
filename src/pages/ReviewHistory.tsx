@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, imageUrl } from "../api";
 import type { ReviewEvent } from "../types";
+import { actorText } from "../lib/aiSession";
 
 // Every review decision across copies, newest first, grouped by copy. Open a
 // copy to reopen a step and redo it; the earlier decision stays on record.
@@ -61,7 +62,7 @@ export default function ReviewHistory() {
                   {g.events.map((e) => (
                     <span key={e.id} className="text-[10px]">
                       <span className={DECISION_CLS[e.decision] ?? "text-muted"}>{e.decision}</span>{" "}
-                      <span className="text-muted">{STEP_LABEL[e.step] ?? e.step}{e.note ? ` · ${e.note}` : ""}</span>
+                      <span className="text-muted">{STEP_LABEL[e.step] ?? e.step} · <span className={e.actor === "ai" ? "text-[#39d0ff]" : ""}>{actorText(e.actor, e.ai, e.decided_by)}</span>{e.note ? ` · ${e.note}` : ""}</span>
                     </span>
                   ))}
                 </div>

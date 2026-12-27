@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { api, checkToken, cleanToken, getToken, setToken } from "../api";
 import AccountButton from "../components/AccountButton";
+import { AISessionBox } from "../components/AISessionBanner";
 import { useAuth } from "../lib/auth";
 import type { Setting, SettingChange, SettingValue } from "../types";
 
@@ -68,6 +69,7 @@ export default function Settings() {
       <div>
         <h1 className="text-lg font-semibold">Settings</h1>
         <TokenBox />
+        <AISessionBox />
         <p className="text-muted text-xs mt-1">
           Operating knobs that used to be env vars and cron flags. A setting left at its default follows the env var
           (shown as the default). Changes apply on the next run of whatever reads them.

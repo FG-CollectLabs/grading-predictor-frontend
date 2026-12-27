@@ -5,6 +5,7 @@ import { api, imageUrl } from "../api";
 import AuthImg from "../components/AuthImg";
 import CenteringEditor, { warp } from "../components/CenteringEditor";
 import { currentSession } from "../lib/auth";
+import { actorText } from "../lib/aiSession";
 import type { LayoutProfile, ProfileApplyResult, BorderlessCard, CardDetail, CardTemplate, CenteringMeasurement, CertRow, Quad, TemplateAnnotation, TemplateSides } from "../types";
 
 // Frame templates: a card's frame of reference for designs without a printed
@@ -374,10 +375,15 @@ function Status({ tpl, busy, cardId, act, paths, onNominal }: {
     <section className="space-y-2 border-t border-border pt-3">
       <div className="flex items-center gap-3 text-xs">
         <span className="font-semibold">4 · The draft on the checked copies</span>
-        {tpl.status === "pending" && <span className="text-muted">the worker is building it (a minute or two)…</span>}
-        {tpl.status === "failed" && <span className="text-red-400">{tpl.error}</span>}
-        {tpl.status === "draft" && <button disabled={busy} onClick={() => act(() => api.activateTemplate(cardId))}
+        {(tpl.build_state ?? (tpl.status === "pending" ? "building" : tpl.status === "failed" ? "failed" : "ready")) === "building" && <span className="text-muted">Building template (a minute or two)…</span>}
+        {(tpl.build_state === "failed" || (!tpl.build_state && tpl.status === "failed")) && <span className="text-red-400">Failed: {tpl.error || "the worker couldn't build it"}</span>}
+        <span className="text-muted">by {actorText(tpl.actor, tpl.ai, tpl.created_by)}</span>
+        {tpl.approval === "waiting" && <span className="text-[#39d0ff]">AI-made, waiting for approval</span>}
+        {tpl.approval === "approved" && <span className="text-green">approved</span>}
+        {tpl.status === "draft" && <button id="template-activate" disabled={busy} onClick={() => act(() => api.activateTemplate(cardId))}
           className="bg-accent text-bg font-semibold px-3 py-1 rounded disabled:opacity-40">Activate: measure every copy with it</button>}
+        {tpl.status === "active" && tpl.approval === "waiting" && <button id="template-approve" disabled={busy} onClick={() => act(() => api.activateTemplate(cardId))}
+          className="bg-accent text-bg font-semibold px-3 py-1 rounded disabled:opacity-40" title="records your approval; nothing is re-measured">Approve</button>}
         {tpl.status === "active" && <button disabled={busy} onClick={() => act(() => api.deactivateTemplate(cardId))}
           className="border border-border px-3 py-1 rounded hover:text-accent">Deactivate</button>}
         <button disabled={busy} onClick={() => act(() => api.deleteTemplate(cardId))} className="text-muted hover:text-red-400 ml-auto">delete template</button>

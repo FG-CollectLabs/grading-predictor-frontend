@@ -4,6 +4,8 @@ import { api, getToken, imageUrl } from "../api";
 import { currentSession } from "../lib/auth";
 import type { CenteringMeasurement, CopyDetail, CopyList, CopyPhoto, ReviewSteps, StepDecision, StepId } from "../types";
 import CenteringEditor from "../components/CenteringEditor";
+import ConfirmAILines from "../components/ConfirmAILines";
+import { actorText } from "../lib/aiSession";
 import ConditionStep from "../components/ConditionStep";
 import AIRushButton from "../components/AIRushButton";
 import CopySummary from "../components/CopySummary";
@@ -712,6 +714,7 @@ export default function CopyReview() {
                     : "Put the four lines on the inner border (where the border meets the print). Zoom with left / right / top / bottom."}
                   {pickPending && <span className="text-yellow"> The worker is still storing your new photo pick; this shows the previous one until it's done.</span>}
                 </div>
+                <ConfirmAILines copyId={copy.id} side={side} measurements={centering.filter((m) => m.side === side)} onDone={setCentering} />
                 <CenteringEditor
                   key={`${side}-${path}`}
                   copyId={copy.id}
@@ -742,7 +745,7 @@ export default function CopyReview() {
 
           {active !== "corners" && active !== "edges" && decided.get(active) && (
             <div className="text-[10px] text-muted mt-3">
-              Decided {decided.get(active)!.decision} by {decided.get(active)!.decided_by} · {new Date(decided.get(active)!.decided_at).toLocaleString()}.
+              Decided {decided.get(active)!.decision} by {actorText(decided.get(active)!.actor, decided.get(active)!.ai, decided.get(active)!.decided_by)} · {new Date(decided.get(active)!.decided_at).toLocaleString()}.
               Redo it above to change it (the earlier decision stays in the history).
               <button className="ml-2 text-accent hover:underline" onClick={() => setActive(nextOf(active))}>next step →</button>
             </div>
@@ -1054,7 +1057,7 @@ function History({ steps }: { steps: ReviewSteps }) {
               <span className={st?.cls ?? "text-muted"}>{st?.icon ?? "•"}</span>
               <span className="flex-1">
                 <span className="text-[#e6edf3]">{e.step === "complete" ? "Completed" : label(e.step)}</span>{" "}
-                <span className="text-muted">{e.decision}{e.note ? ` · ${e.note}` : ""}{e.tags.length ? ` · ${e.tags.join(", ")}` : ""}</span>
+                <span className="text-muted">{e.decision} · {actorText(e.actor, e.ai, e.decided_by)}{e.note ? ` · ${e.note}` : ""}{e.tags.length ? ` · ${e.tags.join(", ")}` : ""}</span>
               </span>
               <span className="text-muted whitespace-nowrap">{new Date(e.created_at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}</span>
             </div>
