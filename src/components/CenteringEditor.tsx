@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, imageUrl } from "../api";
-import type { CenteringMeasurement, CornerGrades, InnerMM, Quad } from "../types";
+import type { CenteringMeasurement, CornerGrades, InnerMM, Quad, TemplateRelearnPreview } from "../types";
+import { relearnResultText } from "../lib/templateView";
 import CornerZoom from "./CornerZoom";
 import { fitCorners, type CornerFitJS } from "../lib/corners";
 import { OverlayToggle, useOverlays } from "../lib/overlays";
@@ -220,6 +221,17 @@ export default function CenteringEditor({
   const [grades, setGrades] = useState<CornerGrades>({});
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+  // collectibles-hq#226 R14: on the source copy of the card's border template, a fix replaces it
+  const [relearn, setRelearn] = useState<TemplateRelearnPreview | null>(null);
+  const [relearnMsg, setRelearnMsg] = useState("");
+  useEffect(() => {
+    setRelearn(null);
+    setRelearnMsg("");
+    if (side !== "front" || saveTo) return;
+    let live = true;
+    api.copyTemplateRelearn(copyId).then((r) => { if (live) setRelearn(r); }).catch(() => {}); // older API: nothing to show
+    return () => { live = false; };
+  }, [copyId, side, saveTo]);
   const [conflict, setConflict] = useState<CenteringConflict | null>(null);
   // collectibles-hq#168 R14: the last save's result, shown until the next edit or save
   const [status, setStatus] = useState<SaveOutcome | null>(null);
@@ -647,11 +659,17 @@ export default function CenteringEditor({
           setMsg(action === "adjust" ? "Adjustment saved." : "Kept as measured.");
           return current.id;
         }
+        const relearnIt = !!relearn?.applies && action !== "reject";
+        if (relearnIt && !window.confirm(`This copy is the source of the card's template. Saving replaces the template from this fix, and ${relearn!.remeasure_count} copies will be re-measured. Save?`)) {
+          return null;
+        }
+        setRelearnMsg("");
         let res;
         try {
           res = await api.postCentering(copyId, {
             action,
             base_id: current.id,
+            ...(relearnIt ? { relearn_template: true } : {}),
             outer_quad: action === "adjust" ? quad! : undefined,
             inner_mm: action === "adjust" ? inner! : undefined,
             tags,
@@ -668,6 +686,7 @@ export default function CenteringEditor({
         }
         const o = saveOutcome(res);
         setStatus(o);
+        setRelearnMsg(relearnResultText(res.template_relearn));
         onSaved(res.measurements);
         if (o.kind !== "saved") {
           setMsg(o.message);
@@ -683,7 +702,7 @@ export default function CenteringEditor({
         setSaving(false);
       }
     },
-    [current, copyId, quad, inner, tags, note, grades, onSaved, saveTo, safeFields, stage],
+    [current, copyId, quad, inner, tags, note, grades, onSaved, saveTo, safeFields, stage, relearn],
   );
 
   // R11: an outer-edge save keeps the border lines a person or the AI set, unless asked to re-measure
@@ -961,6 +980,13 @@ export default function CenteringEditor({
               Can't measure this photo
             </button>}
           </div>
+          {relearn?.applies && (
+            <div id="centering-relearn-notice" role="note" className="text-xs border border-amber-300/50 text-amber-300 rounded px-2 py-1.5">
+              This copy is the source of the card's template. Saving a fix replaces the template and re-measures {relearn.remeasure_count} copies
+              (every line must be marked seen).
+            </div>
+          )}
+          {relearnMsg && <div id="centering-relearn-result" role="status" className="text-xs text-amber-300">{relearnMsg}</div>}
           {saving && <div className="text-xs text-muted">saving…</div>}
           {conflict && (
             <div className="text-xs border border-red-400/50 text-red-400 rounded px-2 py-1.5 space-y-1">

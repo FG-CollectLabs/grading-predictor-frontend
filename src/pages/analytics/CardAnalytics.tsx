@@ -42,6 +42,10 @@ export default function CardAnalytics() {
             <Link to={`/copies?card_id=${c.id}&centering=proposed`} className="text-accent hover:underline">copies to validate →</Link>
             <Link to={`/intake?card_id=${c.id}`} className="text-accent hover:underline">+ add a copy</Link>
           </div>
+          {data.template && (
+            <div id="card-template-row" className="text-xs">Template: <span className="text-muted">{data.template.status} ({data.template.mode})</span>
+              {" · "}<Link id="card-template-view" aria-label="view this card's template" to={`/templates/view/${c.id}`} className="text-accent hover:underline">view →</Link></div>
+          )}
         </div>
       </div>
 

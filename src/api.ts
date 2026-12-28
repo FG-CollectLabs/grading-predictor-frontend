@@ -52,10 +52,29 @@ import type {
 } from "./types";
 
 import type { AIMarkItem, AIMarkCandidate, AIMarkPreset, AIMarksResult, AuthMe, ConfirmAIResult } from "./types";
+import type { TemplateRelearnPreview, TemplateRelearnResult, TemplateSide, TemplateView } from "./types";
 import { authReady, idToken } from "./lib/auth";
 import { aiHeaders, getAISession } from "./lib/aiSession";
 
 const BASE = import.meta.env.VITE_API_URL ?? "http://localhost:8084";
+
+export interface TemplateImageOpts { copy?: number; m?: number; size?: "s" | "m" | "l" }
+function templateImageQuery(opts: TemplateImageOpts): string {
+  const p = new URLSearchParams();
+  if (opts.copy != null) p.set("copy", String(opts.copy));
+  if (opts.m != null) p.set("m", String(opts.m));
+  if (opts.size) p.set("size", opts.size);
+  const q = p.toString();
+  return q ? `?${q}` : "";
+}
+/** collectibles-hq#226 R4: the API path of one zoomed side of a template's source photo (or another copy's) */
+export function templateStripUrl(cardId: number, side: TemplateSide, opts: TemplateImageOpts = {}): string {
+  return `/v1/templates/front/${cardId}/strip/${side}.jpg${templateImageQuery(opts)}`;
+}
+/** collectibles-hq#226 R3: the API path of the straightened card with its cut and lines */
+export function templatePhotoUrl(cardId: number, opts: Omit<TemplateImageOpts, "size"> = {}): string {
+  return `/v1/templates/front/${cardId}/photo.jpg${templateImageQuery(opts)}`;
+}
 // The admin token is entered once per browser (Settings → API token) and kept
 // in localStorage; it is no longer built into the site, which anyone can read.
 // VITE_API_TOKEN is a fallback only while the old build secret still exists.
@@ -494,7 +513,13 @@ export const api = {
   },
   /** saved: true only when the write read back (collectibles-hq#58); a 409 stale_version throws an ApiError with the conflict */
   postCentering: (id: number, req: CenteringAction) =>
-    post<{ id: number; measurements: CenteringMeasurement[]; saved?: boolean; version?: number; awaiting_engine?: boolean; message?: string; inner_lines?: "kept" | "remeasured" | "" }>(`/v1/copies/${id}/centering`, req),
+    post<{ id: number; measurements: CenteringMeasurement[]; saved?: boolean; version?: number; awaiting_engine?: boolean; message?: string; inner_lines?: "kept" | "remeasured" | ""; template_relearn?: TemplateRelearnResult }>(`/v1/copies/${id}/centering`, req),
+  /** collectibles-hq#226: the template view (read only) and its images, loaded with authImage */
+  templateView: (cardId: number) => get<TemplateView>(`/v1/templates/front/${cardId}/view`),
+  templateStripSrc: (cardId: number, side: TemplateSide, opts: TemplateImageOpts = {}) => `${BASE}${templateStripUrl(cardId, side, opts)}`,
+  templatePhotoSrc: (cardId: number, opts: TemplateImageOpts = {}) => `${BASE}${templatePhotoUrl(cardId, opts)}`,
+  /** would a front fix on this copy replace the card's template, and how many readings get re-measured (R14) */
+  copyTemplateRelearn: (copyId: number) => get<TemplateRelearnPreview>(`/v1/copies/${copyId}/template-relearn`),
 
   /** who this browser's requests read as (collectibles-hq#168) */
   authMe: () => getAuthed<AuthMe>("/v1/auth/me"),

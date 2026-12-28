@@ -6,6 +6,7 @@ import AuthImg from "../components/AuthImg";
 import CenteringEditor, { warp } from "../components/CenteringEditor";
 import { currentSession } from "../lib/auth";
 import { actorText } from "../lib/aiSession";
+import { shouldConfirmBuild } from "../lib/templateView";
 import type { LayoutProfile, ProfileApplyResult, BorderlessCard, CardDetail, CardTemplate, CenteringMeasurement, CertRow, Quad, TemplateAnnotation, TemplateSides } from "../types";
 
 // Frame templates: a card's frame of reference for designs without a printed
@@ -233,6 +234,8 @@ function Editor({ cardId, onBack }: { cardId: number; onBack: () => void }) {
   };
   const save = async (q: Quad, f: TemplateSides) => {
     if (!ref?.imageId) return;
+    // collectibles-hq#226 R13: a learned border template is replaced by the build; ask first
+    if (shouldConfirmBuild(tpl) && !window.confirm(`This card has a border template (${tpl?.status}). Building here replaces it with a frame template. Build anyway?`)) return;
     if (nominal === "median" && checked.size < 3) { setErr("check at least 3 copies for a median nominal"); return; }
     if (nominal === "annotations" && marks.size < 3 && !(ties.has("left=right") && ties.size >= 2)) {
       setErr("a nominal from your marks needs 3 marked copies, or 1 when the symmetry pins both axes"); return;
@@ -351,7 +354,11 @@ function Editor({ cardId, onBack }: { cardId: number; onBack: () => void }) {
             <NominalEditor value={manual ?? tpl?.nominal_mm ?? tpl?.validation?.median_mm ?? frame}
               median={tpl?.validation?.median_mm ?? null} onChange={setManual} />
           )}
-          <button disabled={busy || !ref.imageId} onClick={build}
+          {shouldConfirmBuild(tpl) && (
+            <div id="frame-build-warning" className="text-[11px] text-amber-300">This card has a border template ({tpl?.status}): building replaces it, after you confirm.</div>
+          )}
+          <button id="frame-build-confirm" aria-label={shouldConfirmBuild(tpl) ? "Build the draft (asks first: replaces the border template)" : "Build the draft"}
+            disabled={busy || !ref.imageId} onClick={build}
             className="bg-accent text-bg font-semibold px-3 py-1 rounded text-xs disabled:opacity-40">
             {tpl ? "Rebuild the draft" : "Build the draft"}</button>
         </section>
