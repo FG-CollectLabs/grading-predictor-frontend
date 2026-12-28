@@ -405,6 +405,8 @@ export interface CenteringAction {
   tags: string[];
   note: string;
   corner_grades?: CornerGrades;
+  /** collectibles-hq#226 R14: a fix of the template's source copy replaces the card's template */
+  relearn_template?: boolean;
 }
 
 // ── Factory / ingest status ──────────────────────────────────────────────────
@@ -584,6 +586,8 @@ export interface GradeBucket {
 }
 export interface CardAnalytics {
   card: CardDetail; centering_by_grade: GradeBucket[]; psa_gem_rate?: { pct: number; pop_total: number };
+  /** collectibles-hq#226 R2 (older backends: absent); null = no front template */
+  template?: { mode: string; status: string; updated_at: string } | null;
 }
 export interface PredictSide {
   lr: number | null; tb: number | null; err_pp: number; status: string; validated: boolean; flags: string[]; measurement_id: number;
@@ -946,6 +950,59 @@ export interface CardCoverage {
   card_id: number; card_name: string; card_number: string; rarity: string | null; image_url: string | null; copies: number;
   template_status: string | null; template_mode: string | null; profile_id: number | null; template_updated_at: string | null;
   review_copy_id: number | null; // the card's least doubtful engine front, to review for its template
+  /** collectibles-hq#226 R10 (older backends: absent) */
+  template_source_copy_id?: number | null;
+  size_check?: TemplateSizeBrief;
+  size_group_n?: number;
+}
+
+// ── template view (collectibles-hq#226); every field may be missing from an older backend ──
+export type TemplateSide = "left" | "right" | "top" | "bottom";
+export interface TemplateSizeAxis { value: number; median: number; diff: number; off: boolean }
+export interface TemplateSizeCheck {
+  state: "match" | "mismatch" | "not_enough" | "not_checked";
+  reason?: string;
+  group?: { game: string; set_code: string; rarity: string | null; n: number };
+  lr?: TemplateSizeAxis;
+  tb?: TemplateSizeAxis;
+  tolerance_mm?: number;
+  min_cards?: number;
+}
+export interface TemplateSizeBrief { state: string; lr_diff?: number; tb_diff?: number }
+export interface TemplateNav { prev: number | null; next: number | null; index: number | null; total: number }
+export interface TemplateViewSource {
+  measurement_id: number; copy_id: number | null; status: string; private?: boolean;
+  inner_mm?: InnerMM | null; has_outline?: boolean;
+  edge_review?: Partial<Record<"outer" | "left" | "right" | "top" | "bottom", { evidence?: string }>>;
+}
+export interface TemplateOtherCopy { copy_id: number; measurement_id: number; status: string; inner_mm: InnerMM | null; measured_at: string }
+export interface TemplateRelearnState {
+  state: "requested" | "lines_not_seen" | "done" | "failed" | "skipped";
+  measurement_id: number; copy_id: number; requested_at?: string | null; unseen?: string[]; reason?: string | null;
+}
+export interface TemplateView {
+  card: { id: number; card_name: string | null; card_number: string | null; set_code: string | null; set_name: string | null; rarity: string | null; game: string | null; image_url: string | null };
+  template: {
+    mode: "border" | "frame"; status: "pending" | "draft" | "active" | "failed"; created_by: string;
+    actor?: string; ai?: { model: string; session: string } | null; approval?: string; build_state?: string;
+    updated_at: string; source_measurement_id: number | null; totals_mm?: { lr: number; tb: number } | null; error?: string | null;
+  };
+  source: TemplateViewSource | null;
+  copies_measured?: number;
+  other_copies?: TemplateOtherCopy[];
+  size_check?: TemplateSizeCheck;
+  nav?: TemplateNav;
+  relearn?: TemplateRelearnState | null;
+  remeasure_count?: number;
+}
+export interface TemplateRelearnPreview {
+  applies: boolean; reason?: string; card_id: number; remeasure_count: number;
+  template: { status: string; mode: string; updated_at: string; source_measurement_id: number | null } | null;
+}
+/** the save's answer when relearn_template was sent (R14, R15) */
+export interface TemplateRelearnResult {
+  state: "requested" | "lines_not_seen" | "not_applicable";
+  unseen?: string[]; reason?: string; remeasure_count?: number;
 }
 
 /** one axis's centering band, as the bigger side of the split (52.5 = 52.5/47.5) */

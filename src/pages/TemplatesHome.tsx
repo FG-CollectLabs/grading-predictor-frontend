@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import type { CardCoverage, SetCoverage } from "../types";
+import LazyStrips from "../components/LazyStrips";
+import { isSizeMismatch, sizeMismatchCount } from "../lib/templateView";
 
 // Templates, set by set: every card with photographed copies, which have a
 // front template (active, in progress) and which still need one. Work a set
@@ -109,15 +111,15 @@ export function TemplatesSet() {
   const { game = "pokemon", code = "" } = useParams<{ game: string; code: string }>();
   const [cards, setCards] = useState<CardCoverage[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [filter, setFilter] = useState<"todo" | "progress" | "active" | "all">("todo");
+  const [filter, setFilter] = useState<"todo" | "progress" | "active" | "all" | "size">("todo");
   useEffect(() => {
     setCards(null);
     api.templateSetCoverage(game, code).then(setCards).catch((e) => setErr(String(e)));
   }, [game, code]);
   const bucket = (c: CardCoverage) => (!c.template_status ? "todo" : c.template_status === "active" ? "active" : "progress");
-  const counts = { todo: 0, progress: 0, active: 0, all: 0 };
+  const counts = { todo: 0, progress: 0, active: 0, all: 0, size: sizeMismatchCount(cards ?? []) };
   for (const c of cards ?? []) { counts.all++; counts[bucket(c)]++; }
-  const rows = (cards ?? []).filter((c) => filter === "all" || bucket(c) === filter);
+  const rows = (cards ?? []).filter((c) => filter === "all" || (filter === "size" ? isSizeMismatch(c) : bucket(c) === filter));
   const borderless = game === "riftbound";
   return (
     <div className="space-y-3">
@@ -128,9 +130,10 @@ export function TemplatesSet() {
         {cards && <span className="text-muted">{counts.active} of {counts.all} cards with an active template</span>}
       </div>
       <div className="flex flex-wrap gap-1">
-        {([["todo", "Needs a template"], ["progress", "Draft / building"], ["active", "Active"], ["all", "All"]] as const).map(([k, l]) => (
-          <button key={k} onClick={() => setFilter(k)}
-            className={`rounded px-2 py-0.5 text-[11px] ${filter === k ? "bg-accent text-bg font-semibold" : "border border-border hover:text-accent"}`}>{l} ({counts[k]})</button>
+        {([["todo", "Needs a template"], ["progress", "Draft / building"], ["active", "Active"], ["all", "All"], ["size", "Size doesn't match"]] as const).map(([k, l]) => (
+          <button key={k} onClick={() => setFilter(k)} id={k === "size" ? "tpl-filter-size-mismatch" : `tpl-filter-${k}`}
+            aria-label={`${l}: ${counts[k]} cards`} aria-pressed={filter === k}
+            className={`rounded px-2 min-h-[44px] sm:min-h-0 sm:py-0.5 text-[11px] ${filter === k ? "bg-accent text-bg font-semibold" : "border border-border hover:text-accent"}`}>{l} ({counts[k]})</button>
         ))}
       </div>
       {err && <div className="text-red-400 text-xs break-all">{err}</div>}
@@ -147,7 +150,11 @@ export function TemplatesSet() {
                   <div className="text-[10px] text-muted">#{c.card_number}{c.rarity ? ` · ${c.rarity}` : ""}</div></td>
                 <td className="font-mono">{c.copies}</td>
                 <td className={`text-[11px] ${tone}`}>{st ?? "none"}{c.template_mode === "border" ? " (border)" : c.template_mode === "frame" ? " (frame)" : ""}
-                  {c.profile_id ? <span className="text-muted"> · profile</span> : null}</td>
+                  {c.profile_id ? <span className="text-muted"> · profile</span> : null}
+                  {st && <> · <Link id={`tpl-view-link-${c.card_id}`} aria-label={`view ${c.card_name}'s template`} to={`/templates/view/${c.card_id}`} className="text-accent hover:underline">view</Link></>}
+                  {isSizeMismatch(c) && <div className="text-red-400">size doesn't match{c.size_check?.lr_diff != null ? ` (left+right ${c.size_check.lr_diff > 0 ? "+" : ""}${c.size_check.lr_diff.toFixed(2)}, top+bottom ${(c.size_check.tb_diff ?? 0) > 0 ? "+" : ""}${(c.size_check.tb_diff ?? 0).toFixed(2)} mm)` : ""}</div>}
+                  {c.size_check?.state === "not_enough" && <div className="text-muted">not enough cards to compare ({c.size_group_n ?? 0})</div>}
+                  {st && c.size_check && <LazyStrips cardId={c.card_id} name={c.card_name} />}</td>
                 <td>
                   {borderless || c.template_mode === "frame"
                     ? <Link to={`/templates/frame?card=${c.card_id}`} className="text-accent hover:underline">{st ? "open" : "set up"} →</Link>

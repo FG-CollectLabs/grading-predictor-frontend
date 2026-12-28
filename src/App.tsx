@@ -15,6 +15,7 @@ import ReviewHistory from "./pages/ReviewHistory";
 import References from "./pages/References";
 import Templates from "./pages/Templates";
 import FrameTemplates from "./pages/FrameTemplates";
+import TemplateView from "./pages/TemplateView";
 import TemplatesHome, { TemplatesSet } from "./pages/TemplatesHome";
 import { FactoryShell } from "./components/FactoryNav";
 import Scans from "./pages/Scans";
@@ -134,6 +135,7 @@ export default function App() {
             <Route path="/templates" element={<TemplatesHome />} />
             <Route path="/templates/set/:game/:code" element={<TemplatesSet />} />
             <Route path="/templates/frame" element={<FrameTemplates />} />
+            <Route path="/templates/view/:cardId" element={<TemplateView />} />
             <Route path="/templates/queue" element={<Templates />} />
             {/* old addresses */}
             <Route path="/factory/templates" element={<KeepQuery to="/templates/queue" />} />
