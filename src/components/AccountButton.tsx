@@ -24,7 +24,7 @@ export default function AccountButton({ className = "" }: { className?: string }
     <span className={`text-xs flex items-center gap-2 ${className}`}>
       {session ? (
         <>
-          <span className="text-muted truncate max-w-[14rem]" title="signed in with Google">{session.email}</span>
+          <span className="text-muted truncate max-w-[9rem] sm:max-w-[14rem]" title="signed in with Google">{session.email}</span>
           <button disabled={busy} onClick={() => run(signOut)} className="text-muted hover:text-accent">sign out</button>
         </>
       ) : (
