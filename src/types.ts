@@ -1189,3 +1189,81 @@ export interface AIMarksResult {
   run_key: string;
   unchanged: string;
 }
+
+// ── collectibles-hq#172: the golden set (older backends: the routes are missing; without the
+// migration progress answers available: false) ──
+export type GoldenKindKey = "template" | "no_template" | "hard_contrast" | "uneven_borders" | "speckled_holo" | "riftbound" | "back_en" | "back_ja";
+export interface GoldenKindProgress {
+  kind: string;
+  side: "front" | "back";
+  label: string;
+  target: number;
+  confirmed: number;
+  test_share?: number;
+  candidates_left?: number;
+}
+export interface GoldenNamedTest {
+  name: string;
+  group: "card" | "riftbound" | "expectation";
+  card_id?: number;
+  copy_id?: number;
+  side: "front" | "back";
+  expected_mm?: Record<string, number>;
+  tol_mm?: number;
+  found: boolean;
+  confirmed: boolean;
+  active: boolean;
+}
+export interface GoldenProgress {
+  available: boolean;
+  reason?: string;
+  confirmed?: number;
+  test_share?: number;
+  rest?: number;
+  seen_waiting?: number;
+  ai_proposals_waiting?: number;
+  cant_see?: number;
+  kinds?: GoldenKindProgress[];
+  named_tests?: GoldenNamedTest[];
+  settings?: { target_front: number; target_back: number; test_share: number; min_per_kind: number; min_overall: number; hard_contrast_max?: number };
+}
+export interface GoldenSide {
+  copy_id: number;
+  card: { id: number; name: string; number: string; set_code: string; game: string; language: string };
+  side: "front" | "back";
+  /** the side's current measurement id: sent back with every choice */
+  version: number;
+  image_id: number;
+  image_path: string;
+  outer_quad: Quad | null;
+  inner_mm: InnerMM | null;
+  art_quad_px?: Quad | null;
+  px_per_mm: number | null;
+  edge_review?: CenteringMeasurement["edge_review"];
+  kinds: string[];
+  named_test?: string;
+  enrolled: boolean;
+  test_share?: boolean;
+  decision?: { decision: "confirmed" | "cant_see" | "put_back"; by: string; at: string };
+  /** a person saw (or confirmed) all five lines */
+  person_validated: boolean;
+  /** an AI session set or proposed lines: a separate fact, never counted */
+  ai_validated: boolean;
+  ai_unconfirmed: string[];
+  ai_proposal?: { label: string; kind: string | null; at: string } | null;
+  seen_before?: boolean;
+}
+export interface GoldenNext {
+  available: boolean;
+  reason?: string;
+  picked_kind?: string;
+  why?: "named" | "seen_before" | "kind";
+  side: GoldenSide | null;
+}
+export interface GoldenCantSeeItem {
+  copy_id: number;
+  side: "front" | "back";
+  by: string;
+  at: string;
+  card: GoldenSide["card"];
+}

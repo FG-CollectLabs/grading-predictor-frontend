@@ -13,6 +13,7 @@ import RepeatSlabs from "./pages/RepeatSlabs";
 import Factory from "./pages/Factory";
 import ReviewHistory from "./pages/ReviewHistory";
 import References from "./pages/References";
+import GoldenSet from "./pages/GoldenSet";
 import Templates from "./pages/Templates";
 import FrameTemplates from "./pages/FrameTemplates";
 import TemplateView from "./pages/TemplateView";
@@ -43,7 +44,7 @@ import PairView from "./pages/PairView";
 // and its review queues), Grader analytics (centering vs grade odds), Developer (architecture).
 const TABS: { label: string; to: string; match: (p: string) => boolean; soon?: boolean }[] = [
   { label: "Analytics", to: "/", match: (p) => p === "/" || p.startsWith("/games") || p.startsWith("/sets") || p.startsWith("/cards") || p.startsWith("/certs") || p.startsWith("/intake") },
-  { label: "Pre-grading factory", to: "/factory", match: (p) => p.startsWith("/factory") || p.startsWith("/copies") },
+  { label: "Pre-grading factory", to: "/factory", match: (p) => p.startsWith("/factory") || p.startsWith("/copies") || p.startsWith("/golden-set") },
   { label: "Templates", to: "/templates", match: (p) => p.startsWith("/templates") },
   { label: "Grader analytics", to: "/grader-analytics", match: (p) => p.startsWith("/grader-analytics") },
   { label: "Developer", to: "/developer", match: (p) => p.startsWith("/developer") },
@@ -131,6 +132,7 @@ export default function App() {
             <Route path="/factory" element={<FactoryShell><Factory /></FactoryShell>} />
             <Route path="/factory/history" element={<FactoryShell><ReviewHistory /></FactoryShell>} />
             <Route path="/factory/references" element={<FactoryShell><References /></FactoryShell>} />
+            <Route path="/golden-set" element={<FactoryShell><GoldenSet /></FactoryShell>} />
             <Route path="/factory/duplicates" element={<FactoryShell><RepeatSlabs /></FactoryShell>} />
             <Route path="/templates" element={<TemplatesHome />} />
             <Route path="/templates/set/:game/:code" element={<TemplatesSet />} />

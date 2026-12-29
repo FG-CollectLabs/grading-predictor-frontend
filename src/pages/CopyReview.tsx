@@ -196,6 +196,12 @@ export default function CopyReview() {
       skipped.add(copyId);
       sessionStorage.setItem("skippedCopies", JSON.stringify([...skipped].slice(-500)));
     }
+    // the Golden set page's "Fix it" (collectibles-hq#172 R4): back to the same side, still unconfirmed
+    if (p.get("queue") === "golden") {
+      const side = p.get("station") === "back" ? "back" : "front";
+      navigate(`/golden-set?copy=${copyId}&side=${side}`);
+      return;
+    }
     // a set's templates (Templates → a set): the next card in that set still
     // without a template, then back to the set
     if (p.get("queue") === "set-templates") {
@@ -418,6 +424,10 @@ export default function CopyReview() {
         {blind ? <span>{copy.card_name}</span> : <Link to={`/cards/${copy.card_id}`} className="hover:text-accent">{copy.card_name}</Link>}
         <span className="text-border">/</span>
         <span className="text-[#e6edf3]">copy #{copy.id}</span>
+        {new URLSearchParams(search).get("queue") === "golden" && (
+          <Link to={`/golden-set?copy=${copy.id}&side=${new URLSearchParams(search).get("station") === "back" ? "back" : "front"}`}
+            className="text-accent hover:underline">← Back to golden set</Link>
+        )}
         <Link to="/factory/history" className="ml-auto hover:text-accent">my review history →</Link>
       </div>
 

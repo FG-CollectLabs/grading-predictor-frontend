@@ -35,7 +35,9 @@ describe("sanitizeQueue keeps the grade out of the URL (R19)", () => {
     const { url } = sanitizeQueue(search);
     const p = new URLSearchParams(url.replace(/^\?/, ""));
     expect([...p.keys()].sort()).toEqual(["qk", "state", "station", "tier"]);
-    for (const bad of ["grade", "grader", "label", "q=", "card_id", "10", "PSA", "pristine", "Charizard"]) expect(url).not.toContain(bad);
+    // the key's value is random base 36 and may contain "10" by chance: look for leaks in the rest
+    const shown = url.replace(/qk=[^&]*/, "qk=");
+    for (const bad of ["grade", "grader", "label", "q=", "card_id", "10", "PSA", "pristine", "Charizard"]) expect(shown).not.toContain(bad);
   });
   it("queueParams puts the hidden filters back", () => {
     const { url } = sanitizeQueue(search);
