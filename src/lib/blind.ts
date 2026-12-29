@@ -19,8 +19,15 @@ export function setBlindPref(on: boolean) {
   } catch { /* no storage: stays on */ }
 }
 
+export const BLIND_STEPS = ["corners", "edges", "surface"] as const;
+
 export function isBlindStep(pref: boolean, step: string, saved: boolean): boolean {
-  return pref && (step === "corners" || step === "edges") && !saved;
+  return pref && (BLIND_STEPS as readonly string[]).includes(step) && !saved;
+}
+
+/** collectibles-hq#175 R10: nothing turns blind off in an AI session (the switch isn't shown there). */
+export function blindForced(aiSession: boolean): boolean {
+  return aiSession;
 }
 
 // what may stay in the URL: none of these can reveal a grade
@@ -71,6 +78,7 @@ const SIDES = ["front", "back"] as const;
 const PARTS = {
   corners: ["top_left", "top_right", "bottom_right", "bottom_left"],
   edges: ["top", "right", "bottom", "left"],
+  surface: ["face"],
 } as const;
 
 // mulberry32: a small seeded generator, so the order holds while you work on a copy
@@ -85,8 +93,8 @@ function rng(seed: number) {
   };
 }
 
-/** The 8 side x part tiles in a random order for this seed (R20). */
-export function shuffledParts(seed: number, kind: "corners" | "edges"): { side: "front" | "back"; part: string }[] {
+/** The side x part tiles in a random order for this seed (R20): 8 for corners / edges, 2 for surface. */
+export function shuffledParts(seed: number, kind: "corners" | "edges" | "surface"): { side: "front" | "back"; part: string }[] {
   const out: { side: "front" | "back"; part: string }[] = [];
   for (const side of SIDES) for (const part of PARTS[kind]) out.push({ side, part });
   const r = rng(seed);

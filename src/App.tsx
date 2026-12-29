@@ -34,6 +34,7 @@ import CardAnalytics from "./pages/analytics/CardAnalytics";
 import Settings from "./pages/Settings";
 import { GraderReportPage, GraderReportsIndex } from "./pages/GraderReports";
 import Completion from "./pages/Completion";
+import Defects from "./pages/Defects";
 import AccountButton from "./components/AccountButton";
 import AISessionBanner from "./components/AISessionBanner";
 import AIRecords from "./pages/AIRecords";
@@ -161,6 +162,7 @@ export default function App() {
             <Route path="/pairs/:id" element={<PairView />} />
             <Route path="/grader-analytics/reports" element={<GraderReportsIndex />} />
             <Route path="/grader-analytics/completion" element={<Completion />} />
+            <Route path="/grader-analytics/defects" element={<Defects />} />
             <Route path="/grader-analytics/reports/:scope" element={<GraderReportPage />} />
             <Route path="/developer" element={<Developer />} />
             <Route path="/settings" element={<Settings />} />

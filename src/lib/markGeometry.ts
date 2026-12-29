@@ -4,10 +4,13 @@
 // doesn't depend on how big the tile is drawn. The backend stores the same
 // value (condition.go markSizeMM); this copy is for showing it while dragging.
 
-export const TILE_PX_PER_MM = { corners: 34, edges: 18 } as const;
+export const TILE_PX_PER_MM = { corners: 34, edges: 18, surface: 12 } as const;
+
+type Kind = keyof typeof TILE_PX_PER_MM;
 
 /** The tiles' natural widths in px (inspect.go), for when the image hasn't loaded yet. */
-export function tileWidthPx(kind: "corners" | "edges", part: string): number {
+export function tileWidthPx(kind: Kind, part: string): number {
+  if (kind === "surface") return 744; // the card face 0.5 mm inside the cut (collectibles-hq#175)
   if (kind === "corners") return 238;
   return part === "left" || part === "right" ? 1404 : 954;
 }
@@ -36,10 +39,13 @@ export const DEFECTS = {
     whitening: { nick: "nick", edge_wear: "edge wear" },
     rough_cut: { rough_cut: "rough cut" }, dent: { dent: "dent" }, layer_split: { layer_split: "layer split" }, ink: { ink: "ink" },
   },
+  surface: {
+    scratch: { scratch: "scratch" }, print_line: { print_line: "print line" }, dent: { dent: "dent" }, stain: { stain: "stain" }, other: { other: "other" },
+  },
 } as const;
 
 /** The defects a mark of this issue can be: one = filled in, several = the person picks. */
-export function defectsFor(kind: "corners" | "edges", issue: string | undefined): [string, string][] {
+export function defectsFor(kind: Kind, issue: string | undefined): [string, string][] {
   const d = (DEFECTS[kind] as Record<string, Record<string, string>>)[issue ?? ""];
   return d ? Object.entries(d) : [];
 }

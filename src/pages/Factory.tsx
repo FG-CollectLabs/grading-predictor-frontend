@@ -50,7 +50,8 @@ export default function Factory() {
 
   const asOf = stationsAsOf ? ago(stationsAsOf) : null;
   const by = Object.fromEntries(stations.map((s) => [s.id, s])) as Record<StationId, StationStats>;
-  const needsYou = stations.reduce((a, s) => a + (s.states.low ?? 0) + (s.states.scans ?? 0), 0);
+  // Surface is optional (collectibles-hq#175): its queue isn't counted as work that needs you
+  const needsYou = stations.filter((s) => s.id !== "surface").reduce((a, s) => a + (s.states.low ?? 0) + (s.states.scans ?? 0), 0);
   const version = stats.centering.versions?.[0];
 
   return (
@@ -121,6 +122,9 @@ export default function Factory() {
         {by.edges
           ? <Machine s={by.edges} n0="8" power="the four edges between the corners + the engine's straightness / nick / whitening readings → AI check: whitening, rough cut, dents, layer splits, ink" />
           : <Later n0="8" title="Edges" text="Each edge: fraying, silvering and other cutting imperfections. Then the backtest: where PSA 10 vs 9 actually breaks." />}
+        {by.surface && (
+          <Machine s={by.surface} n0="9" power="optional, people only: the card face cut inside the outline, front and back → scratches, print lines, dents, stains (blind, sharpest photos first)" />
+        )}
       </div>
 
       <Feedback stats={stats} />

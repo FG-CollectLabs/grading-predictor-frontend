@@ -76,6 +76,8 @@ export default function GraderAnalytics() {
               body: "How complete each set's and card's graded data is, per grader and grade, and what to do next." },
             { to: "/grader-analytics/listing-vs-scan", kicker: "Accuracy", title: "Listing photos vs in-hand scans",
               body: "How far measurements from sellers' photos are from the same card scanned in hand." },
+            { to: "/grader-analytics/defects", kicker: "Condition", title: "Defects: what a 9 has that a 10 doesn't",
+              body: "Per corner, edge and surface defect: how often blind reviews find it on PSA 9s and PSA 10s, with 95% ranges." },
           ].map((t) => (
             <Link key={t.to} to={t.to} className="block border border-border rounded-md p-4 bg-surface hover:border-accent/60 hover:bg-accent/5 transition-colors">
               <div className="text-[10px] uppercase tracking-widest text-accent">{t.kicker}</div>

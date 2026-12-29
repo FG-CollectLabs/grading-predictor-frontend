@@ -5,7 +5,7 @@ import { DEFECTS, fmtMM, rFromDrag, sizeMM, TILE_PX_PER_MM } from "./markGeometr
 // not depend on how big the tile is drawn.
 
 describe("tile scales (R11)", () => {
-  it("corner tiles are 34 px/mm, edge strips 18", () => expect(TILE_PX_PER_MM).toEqual({ corners: 34, edges: 18 }));
+  it("corner tiles are 34 px/mm, edge strips 18, the surface tile 12 (#175)", () => expect(TILE_PX_PER_MM).toEqual({ corners: 34, edges: 18, surface: 12 }));
 });
 
 describe("a 0.2 mm circle reads 0.2 mm at any zoom (R10, R11)", () => {

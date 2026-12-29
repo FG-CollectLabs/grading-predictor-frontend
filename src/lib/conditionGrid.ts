@@ -1,11 +1,11 @@
-import type { ConditionMark, ConditionReview, Severity } from "../types";
+import type { CantJudgeReason, ConditionMark, ConditionReview, Severity } from "../types";
 
 // The corners / edges grid (ConditionStep). A row nobody set (no AI call, no
 // earlier review of yours) is undefined, so no button shows selected, and it
 // is saved as unchecked: left out of the findings, never as "none"
 // (collectibles-hq#60 R1).
 
-export type Kind = "corners" | "edges";
+export type Kind = "corners" | "edges" | "surface";
 export type Side = "front" | "back";
 export type Cell = Severity | undefined;
 export type Grid = Partial<Record<Side, Record<string, Record<string, Cell>>>>;
@@ -15,11 +15,23 @@ export const SIDES: readonly Side[] = ["front", "back"];
 export const PARTS = {
   corners: ["top_left", "top_right", "bottom_right", "bottom_left"],
   edges: ["top", "right", "bottom", "left"],
+  surface: ["face"],
 } as const;
 export const ISSUES = {
   corners: [["whitening", "whitening"], ["softening", "soft / rounded"], ["ding_bend", "ding / bend"], ["foil_chip", "foil chip"]],
   edges: [["whitening", "whitening / chips"], ["rough_cut", "rough cut"], ["dent", "dent"], ["layer_split", "layer split"], ["ink", "ink / touch-up"]],
+  surface: [["scratch", "scratch"], ["print_line", "print line"], ["dent", "dent / crease"], ["stain", "stain"], ["other", "other (note)"]],
 } as const;
+
+/** collectibles-hq#175 R8: Surface opens with "can't judge: too small" on a tier C side; never on A, B or no tier. */
+export function defaultCantJudge(kind: Kind, tier: string | null | undefined): CantJudgeReason | undefined {
+  return kind === "surface" && tier === "C" ? "too_small" : undefined;
+}
+
+/** R5: a person's minor / major circles missing how sure, the photo or the origin (the site won't save them). */
+export function marksIncomplete<M extends Pick<ConditionMark, "severity" | "confidence" | "photo" | "origin">>(marks: M[]): M[] {
+  return marks.filter((m) => (m.severity === "minor" || m.severity === "major") && (!m.confidence || !m.photo || !m.origin));
+}
 
 function each(kind: Kind, f: (side: Side, part: string, issue: string) => void) {
   for (const side of SIDES) for (const p of PARTS[kind]) for (const [iss] of ISSUES[kind]) f(side, p, iss);
@@ -110,5 +122,5 @@ export function missingMarks(g: Grid, marks: Pick<ConditionMark, "side" | "kind"
 export function saveLabel(kind: Kind, flagged: number, unset: number): string {
   const left = unset > 0 ? ` (${unset} row${unset === 1 ? "" : "s"} left unchecked)` : "";
   if (flagged > 0) return `Save ${flagged} issue${flagged === 1 ? "" : "s"} → next${left}`;
-  return unset > 0 ? `Save → next${left}` : `${kind === "corners" ? "Corners" : "Edges"} are clean → next`;
+  return unset > 0 ? `Save → next${left}` : `${kind === "corners" ? "Corners" : kind === "edges" ? "Edges" : "Surface"} ${kind === "surface" ? "is" : "are"} clean → next`;
 }
