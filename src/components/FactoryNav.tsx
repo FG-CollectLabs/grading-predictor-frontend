@@ -6,6 +6,7 @@ const ITEMS: { to: string; label: string; hint: string }[] = [
   { to: "/factory", label: "Overview", hint: "the belt: every machine and what waits on you" },
   { to: "/factory/priority", label: "Review next", hint: "the copies where a review does the most" },
   { to: "/factory/history", label: "My reviews", hint: "what you've validated or adjusted" },
+  { to: "/golden-set", label: "Golden set", hint: "confirm accepted sides: the set the engine is scored on" },
   { to: "/factory/raw", label: "Raw copies", hint: "raw cards from the tracker" },
   { to: "/factory/quick", label: "Quick scan", hint: "drop listing photos straight off the web" },
   { to: "/factory/batch", label: "Batch scans", hint: "flatbed sheets of loose cards" },

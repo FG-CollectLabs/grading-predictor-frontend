@@ -53,6 +53,7 @@ import type {
 
 import type { AIMarkItem, AIMarkCandidate, AIMarkPreset, AIMarksResult, AuthMe, ConfirmAIResult } from "./types";
 import type { TemplateRelearnPreview, TemplateRelearnResult, TemplateSide, TemplateView } from "./types";
+import type { GoldenCantSeeItem, GoldenNext, GoldenProgress, GoldenSide } from "./types";
 import { authReady, idToken } from "./lib/auth";
 import { aiHeaders, getAISession } from "./lib/aiSession";
 
@@ -159,6 +160,16 @@ export async function checkAIToken(t: string, model: string, session: string): P
 async function get<T>(path: string): Promise<T> {
   const res = await fetch(`${BASE}${path}`, { headers: await authHeaders() });
   if (!res.ok) throw new Error(`GET ${path}: ${res.status}`);
+  return res.json() as Promise<T>;
+}
+
+// a GET whose failure keeps the status (ApiError), for pages that tell "not there yet" (404) apart
+async function getStatus<T>(path: string): Promise<T> {
+  const res = await fetch(`${BASE}${path}`, { headers: await authHeaders() });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw apiError(res.status, err, `GET ${path}: ${res.status}`);
+  }
   return res.json() as Promise<T>;
 }
 
@@ -538,6 +549,20 @@ export const api = {
   /** R17/R18: mark rows as an AI's (Google sign-in only); a dry run unless apply */
   postAIMarks: (body: { items: AIMarkItem[]; exclude_copies?: number[]; note?: string; apply: boolean }) =>
     post<AIMarksResult>("/v1/ai-marks", body),
+
+  // collectibles-hq#172: the golden set. Confirm, can't see, put back and tags need a Google sign-in.
+  goldenProgress: () => getStatus<GoldenProgress>("/v1/golden-set/progress"),
+  goldenNext: (kind?: string) => getStatus<GoldenNext>(`/v1/golden-set/next${kind ? `?kind=${encodeURIComponent(kind)}` : ""}`),
+  goldenSide: (copyId: number, side: string) =>
+    getStatus<{ available: boolean; side: GoldenSide }>(`/v1/golden-set/sides/${copyId}/${encodeURIComponent(side)}`),
+  goldenConfirm: (body: { copy_id: number; side: string; version: number }) =>
+    post<{ confirmed: boolean; via: string[]; test_share: boolean; kinds: string[]; version: number }>("/v1/golden-set/confirm", body),
+  goldenCantSee: (body: { copy_id: number; side: string; version: number; note?: string }) =>
+    post<{ stored: boolean }>("/v1/golden-set/cant-see", body),
+  goldenPutBack: (body: { copy_id: number; side: string }) => post<{ stored: boolean }>("/v1/golden-set/put-back", body),
+  goldenCantSeeList: () => getStatus<{ available: boolean; items: GoldenCantSeeItem[] }>("/v1/golden-set/cant-see?limit=50"),
+  goldenTag: (body: { copy_id: number; side: string; kind: "speckled_holo"; remove?: boolean }) =>
+    post<{ kinds: string[] }>("/v1/golden-set/tags", body),
 
   // Market tracker (read-only, no auth needed)
   getGradedMarket: (displayKey: string) =>
