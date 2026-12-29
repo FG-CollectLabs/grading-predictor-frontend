@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { TemplatesNav } from "./TemplatesHome";
-import { api, imageUrl } from "../api";
+import { ApiError, api, imageUrl, type TemplateCountBody } from "../api";
+import { remeasureConfirmText } from "../lib/templateProfile";
 import AuthImg from "../components/AuthImg";
 import CenteringEditor, { warp } from "../components/CenteringEditor";
 import { currentSession } from "../lib/auth";
@@ -371,6 +372,23 @@ function Editor({ cardId, onBack }: { cardId: number; onBack: () => void }) {
   );
 }
 
+// collectibles-hq#169 R21: a change that re-measures copies asks for the count first (dry run),
+// shows it, and sends it back; the backend refuses a count that no longer matches.
+async function withCount(what: string, call: (b: TemplateCountBody) => Promise<{ remeasure_count?: number; dry_run?: boolean }>) {
+  const dry = await call({ dry_run: true });
+  const n = dry.remeasure_count ?? 0;
+  if (!window.confirm(remeasureConfirmText(what, n))) return;
+  try {
+    await call({ confirm_count: n });
+  } catch (e) {
+    // the gate is on and the test didn't pass: a person may activate anyway, with a reason (R14)
+    if (!(e instanceof ApiError) || (e.body as { error?: string } | null)?.error !== "override_reason_required") throw e;
+    const reason = window.prompt("The automatic test didn't pass. Activate anyway? Say why:")?.trim();
+    if (!reason) return;
+    await call({ confirm_count: n, override_reason: reason });
+  }
+}
+
 function Status({ tpl, busy, cardId, act, paths, onNominal }: {
   tpl: CardTemplate; busy: boolean; cardId: number; act: (f: () => Promise<unknown>) => void;
   paths: Map<number, string | null>; onNominal: (n: TemplateSides) => void;
@@ -387,13 +405,13 @@ function Status({ tpl, busy, cardId, act, paths, onNominal }: {
         <span className="text-muted">by {actorText(tpl.actor, tpl.ai, tpl.created_by)}</span>
         {tpl.approval === "waiting" && <span className="text-[#39d0ff]">AI-made, waiting for approval</span>}
         {tpl.approval === "approved" && <span className="text-green">approved</span>}
-        {tpl.status === "draft" && <button id="template-activate" disabled={busy} onClick={() => act(() => api.activateTemplate(cardId))}
+        {tpl.status === "draft" && <button id="template-activate" disabled={busy} onClick={() => act(() => withCount("Activate", (b) => api.activateTemplate(cardId, b)))}
           className="bg-accent text-bg font-semibold px-3 py-1 rounded disabled:opacity-40">Activate: measure every copy with it</button>}
-        {tpl.status === "active" && tpl.approval === "waiting" && <button id="template-approve" disabled={busy} onClick={() => act(() => api.activateTemplate(cardId))}
+        {tpl.status === "active" && tpl.approval === "waiting" && <button id="template-approve" disabled={busy} onClick={() => act(() => withCount("Approve", (b) => api.activateTemplate(cardId, b)))}
           className="bg-accent text-bg font-semibold px-3 py-1 rounded disabled:opacity-40" title="records your approval; nothing is re-measured">Approve</button>}
-        {tpl.status === "active" && <button disabled={busy} onClick={() => act(() => api.deactivateTemplate(cardId))}
+        {tpl.status === "active" && <button disabled={busy} onClick={() => act(() => withCount("Deactivate", (b) => api.deactivateTemplate(cardId, b)))}
           className="border border-border px-3 py-1 rounded hover:text-accent">Deactivate</button>}
-        <button disabled={busy} onClick={() => act(() => api.deleteTemplate(cardId))} className="text-muted hover:text-red-400 ml-auto">delete template</button>
+        <button disabled={busy} onClick={() => act(() => withCount("Delete the template", (b) => api.deleteTemplate(cardId, b)))} className="text-muted hover:text-red-400 ml-auto">delete template</button>
       </div>
       {v && (
         <>

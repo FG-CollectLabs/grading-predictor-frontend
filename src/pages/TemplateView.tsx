@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api } from "../api";
 import AuthImg from "../components/AuthImg";
+import TemplateProfilePanel from "../components/TemplateProfilePanel";
 import { fixLink, gapSums, navKey, navState, ratioText, relearnStateText, setByText, sizeCheckText } from "../lib/templateView";
 import type { InnerMM, TemplateView as TV } from "../types";
 
@@ -89,6 +90,8 @@ export default function TemplateView() {
         {t.error && <div className="text-red-400 sm:col-span-2">{t.error}</div>}
         {relearn && <div id="tpl-relearn-status" aria-label="template replacement" className={v.relearn?.state === "failed" ? "text-red-400 sm:col-span-2" : "text-amber-300 sm:col-span-2"}>{relearn}</div>}
       </section>
+
+      <TemplateProfilePanel cardId={cardId} fallbackStatus={t.status} />
 
       {inner ? <Gaps inner={inner} /> : <div className="text-xs text-muted">No gaps to show: the template has no source measurement.</div>}
 

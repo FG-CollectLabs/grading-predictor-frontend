@@ -1267,3 +1267,53 @@ export interface GoldenCantSeeItem {
   at: string;
   card: GoldenSide["card"];
 }
+
+// ── collectibles-hq#169: template versions, profile and checkpoints ──────────
+/** a profile field: a value only when computed or set; not_computed has none (R2) */
+export interface TemplateProfileField {
+  value: unknown;
+  state: "computed" | "set" | "not_computed";
+  by?: string;
+}
+/** who and when; null = not checked */
+export interface TemplateCheckpoint {
+  by: string; at: string; actor?: string; ai?: { model: string; session: string } | null;
+}
+export interface TemplateCheckpoints {
+  created: TemplateCheckpoint & { origin?: "engine" | "ai" | "person" | "unknown" };
+  auto_checks_passed: TemplateCheckpoint | null;
+  ai_validated: TemplateCheckpoint | null;
+  approved_by_phil: TemplateCheckpoint | null;
+}
+export type TemplateVersionStatus = "none" | "building" | "proposed" | "needs_person" | "active" | "retired" | "failed";
+export interface TemplateVersion {
+  id?: number;
+  version: number;
+  change: string;
+  status: TemplateVersionStatus;
+  live?: boolean;
+  mode?: string;
+  totals_mm?: { lr: number; tb: number } | null;
+  ties?: string[];
+  family_id?: number | null;
+  source_measurement_id?: number | null;
+  language?: string | null;
+  back_template?: string | null;
+  profile?: Record<string, TemplateProfileField>;
+  checkpoints?: Partial<TemplateCheckpoints>;
+  override?: { by: string; at: string; reason: string } | null;
+  test?: { passed?: boolean; reason?: string; ran_at?: string; usable?: number; passed_copies?: number } | null;
+  activated_at?: string | null;
+  superseded_at?: string | null;
+}
+export interface TemplateVersions {
+  card_id: number;
+  status: TemplateVersionStatus;
+  versions_stored?: boolean;
+  gate_on?: boolean;
+  versions: TemplateVersion[];
+  remeasure_count?: number;
+  live?: { status: string; mode: string; created_by: string; updated_at: string; version_id: number | null } | null;
+}
+/** a dry run's answer before a template is made live, replaced or retired (R21) */
+export interface TemplateDryRun { dry_run: true; remeasure_count: number; action?: string }
