@@ -52,8 +52,18 @@ import type {
 } from "./types";
 
 import type { AIMarkItem, AIMarkCandidate, AIMarkPreset, AIMarksResult, AuthMe, ConfirmAIResult } from "./types";
-import type { TemplateRelearnPreview, TemplateRelearnResult, TemplateSide, TemplateView } from "./types";
+import type { TemplateRelearnPreview, TemplateRelearnResult, TemplateSide, TemplateView, TemplateVersions } from "./types";
 import type { GoldenCantSeeItem, GoldenNext, GoldenProgress, GoldenSide } from "./types";
+
+/** collectibles-hq#169 R21: a dry run, or the count it showed */
+export interface TemplateCountBody { dry_run?: boolean; confirm_count?: number; override_reason?: string }
+/** the same as query parameters (DELETE carries no body) */
+export function templateCountQuery(b: TemplateCountBody): string {
+  const q = new URLSearchParams();
+  if (b.dry_run) q.set("dry_run", "1");
+  if (b.confirm_count != null) q.set("confirm_count", String(b.confirm_count));
+  return q.toString();
+}
 import { authReady, idToken } from "./lib/auth";
 import { aiHeaders, getAISession } from "./lib/aiSession";
 
@@ -499,9 +509,18 @@ export const api = {
   templatesSlim: (game: string) =>
     get<{ templates: { key: string; mode: string; status: string }[] }>(`/v1/templates?slim=1&game=${encodeURIComponent(game)}`).then((r) => r.templates),
   putTemplate: (cardId: number, body: DefineTemplate) => send<CardTemplate>("PUT", `/v1/templates/front/${cardId}`, body),
-  activateTemplate: (cardId: number) => post<{ status: string; remeasuring: number }>(`/v1/templates/front/${cardId}/activate`, {}),
-  deactivateTemplate: (cardId: number) => post<{ status: string; remeasuring: number }>(`/v1/templates/front/${cardId}/deactivate`, {}),
-  deleteTemplate: (cardId: number) => send<{ deleted: boolean; remeasuring: number }>("DELETE", `/v1/templates/front/${cardId}`),
+  /** collectibles-hq#169 R21: send {dry_run: true} first for the re-measure count, then {confirm_count} */
+  activateTemplate: (cardId: number, body: TemplateCountBody = {}) =>
+    post<{ status: string; remeasuring?: number; remeasure_count?: number; dry_run?: boolean }>(`/v1/templates/front/${cardId}/activate`, body),
+  deactivateTemplate: (cardId: number, body: TemplateCountBody = {}) =>
+    post<{ remeasuring?: number; remeasure_count?: number; dry_run?: boolean }>(`/v1/templates/front/${cardId}/deactivate`, body),
+  deleteTemplate: (cardId: number, body: TemplateCountBody = {}) =>
+    send<{ deleted?: boolean; remeasuring?: number; remeasure_count?: number; dry_run?: boolean }>("DELETE", `/v1/templates/front/${cardId}?${templateCountQuery(body)}`),
+  retireTemplate: (cardId: number, body: TemplateCountBody & { reason?: string } = {}) =>
+    post<{ remeasuring?: number; remeasure_count?: number; dry_run?: boolean; live_status?: string }>(`/v1/templates/front/${cardId}/retire`, body),
+  /** versions, checkpoints and profile; null on an older backend (no such route) */
+  templateVersions: (cardId: number) =>
+    get<TemplateVersions>(`/v1/templates/front/${cardId}/versions`).catch(() => null),
   listProfiles: (p: Record<string, string>) => get<{ profiles: LayoutProfile[] }>(`/v1/layout-profiles?${new URLSearchParams(p).toString()}`),
   putProfile: (body: { id?: number; game: string; name: string; label?: string; ties: string[]; card_ids: number[]; rarities: string[]; set_codes: string[]; by?: string }) =>
     send<LayoutProfile>("PUT", `/v1/layout-profiles`, body),

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { api } from "../../api";
 import type { CardAnalytics as CA, Prediction } from "../../types";
+import TemplateProfilePanel from "../../components/TemplateProfilePanel";
 
 // One card: what the factory has measured for it (centering by grade = the
 // backtest), and grade odds for a raw copy from its photos (POST /v1/predict,
@@ -48,6 +49,9 @@ export default function CardAnalytics() {
           )}
         </div>
       </div>
+
+      {/* collectibles-hq#169 R24: the template's profile and checkpoints, read only */}
+      <TemplateProfilePanel cardId={c.id} fallbackStatus={data.template?.status} />
 
       <section className="bg-surface border border-border rounded-md p-4">
         <div className="text-sm font-semibold">Centering by grade (backtest)</div>
