@@ -54,7 +54,7 @@ function Header() {
   const { pathname } = useLocation();
   return (
     <header className="border-b border-border">
-      <div className="flex items-center gap-4 px-6 pt-4">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 sm:px-6 pt-4">
         <Link to="/" className="flex items-center gap-2 shrink-0 self-center" title={`${PRODUCT_NAME} · ${COMPANY_NAME}`}>
           <Mark height={32} />
           <span className="flex flex-col leading-none">
@@ -73,7 +73,7 @@ function Header() {
           github
         </a>
       </div>
-      <nav className="flex gap-1 px-6 mt-3">
+      <nav className="flex flex-wrap gap-x-1 px-4 sm:px-6 mt-3">
         {TABS.map((t) =>
           t.soon ? (
             <span key={t.label} className="px-3 py-2 text-xs text-border cursor-default" title="planned">
