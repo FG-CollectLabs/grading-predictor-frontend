@@ -153,11 +153,16 @@ async function authHeaders(): Promise<Record<string, string>> {
   const t = await bearer();
   return t ? { Authorization: `Bearer ${t}`, ...aiHeaders() } : {};
 }
-// does the API take this AI token? (who it reads as; null = didn't answer)
-export async function checkAIToken(t: string, model: string, session: string): Promise<AuthMe | false | null> {
+// does the API take this AI token? (who it reads as; null = didn't answer; "labels" = the server
+// refused a blank model or run name, collectibles-hq#265 R11)
+export async function checkAIToken(t: string, model: string, session: string): Promise<AuthMe | false | null | "labels"> {
   try {
     const res = await fetch(`${BASE}/v1/auth/me`, { headers: { Authorization: `Bearer ${t}`, "X-AI-Model": model, "X-AI-Session": session } });
     if (res.status === 401) return false;
+    if (res.status === 400) {
+      const err = (await res.json().catch(() => ({}))) as { error?: string };
+      return err.error === "ai_label_missing" ? "labels" : null;
+    }
     if (!res.ok) return null;
     const me = (await res.json()) as AuthMe;
     // only the AI session's own token: an admin token pasted here would save the AI's work as Phil's

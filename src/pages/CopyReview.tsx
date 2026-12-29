@@ -5,6 +5,7 @@ import { currentSession } from "../lib/auth";
 import type { CenteringMeasurement, CopyDetail, CopyList, CopyPhoto, ReviewSteps, StepDecision, StepId } from "../types";
 import CenteringEditor from "../components/CenteringEditor";
 import ConfirmAILines from "../components/ConfirmAILines";
+import TemplateStatusLine from "../components/TemplateStatusLine";
 import { actorText } from "../lib/aiSession";
 import ConditionStep from "../components/ConditionStep";
 import AIRushButton from "../components/AIRushButton";
@@ -725,6 +726,7 @@ export default function CopyReview() {
                   {pickPending && <span className="text-yellow"> The worker is still storing your new photo pick; this shows the previous one until it's done.</span>}
                 </div>
                 <ConfirmAILines copyId={copy.id} side={side} measurements={centering.filter((m) => m.side === side)} onDone={setCentering} />
+                <TemplateStatusLine copyId={copy.id} side={side} measurements={centering} />
                 <CenteringEditor
                   key={`${side}-${path}`}
                   copyId={copy.id}

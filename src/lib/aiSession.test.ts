@@ -70,3 +70,53 @@ describe("actorText (R4)", () => {
     expect(actorText(undefined, undefined, "")).not.toMatch(/AI \(/);
   });
 });
+
+// collectibles-hq#265 R7: a session needs both labels; the site no longer writes "unknown".
+import { cleanLabelText, missingLabels } from "./aiSession";
+
+describe("missingLabels (R7)", () => {
+  it.each([
+    ["sonnet-5", "run 1", []],
+    ["", "run 1", ["model"]],
+    ["sonnet-5", "   ", ["run name"]],
+    ["::", "run 1", ["model"]],
+    ["sonnet-5", "unknown", ["run name"]],
+    ["UNKNOWN", "run 1", ["model"]],
+    ["", "", ["model", "run name"]],
+  ])("%j / %j -> %j", (model, session, want) => {
+    expect(missingLabels(model, session)).toEqual(want);
+  });
+});
+
+describe("cleanLabelText (R7)", () => {
+  it.each([
+    ["sonnet-5", "sonnet-5"],
+    ["  run 1  ", "run 1"],
+    ["a:b", "ab"],
+    ["", ""],
+    ["   ", ""],
+    ["::", ""],
+  ])("%j -> %j", (raw, want) => {
+    expect(cleanLabelText(raw)).toBe(want);
+  });
+});
+
+describe("sessions without labels (R7)", () => {
+  it("startAISession stores no 'unknown' for a blank label", () => {
+    const s = startAISession({ token: "tok-test", model: "", session: "  " });
+    expect(s.model).toBe("");
+    expect(s.session).toBe("");
+    expect(JSON.stringify(localStorage.getItem("gp_ai_session"))).not.toContain("unknown");
+  });
+
+  it("an old stored session with 'unknown' still reads, flagged labelsMissing", () => {
+    localStorage.setItem("gp_ai_session", JSON.stringify({ token: "tok-test", model: "unknown", session: "unknown" }));
+    expect(getAISession()?.labelsMissing).toBe(true);
+    expect(getAISession()?.token).toBe("tok-test");
+  });
+
+  it("a complete session is not flagged", () => {
+    startAISession({ token: "tok-test", model: "sonnet-5", session: "s1" });
+    expect(getAISession()?.labelsMissing).toBe(false);
+  });
+});

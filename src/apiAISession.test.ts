@@ -65,3 +65,21 @@ describe("new calls exist (R9, R17, R18)", () => {
     expect(typeof (api as unknown as Record<string, unknown>)[name]).toBe("function");
   });
 });
+
+// collectibles-hq#265 R11: the token check answers "labels" when the server refuses a blank label.
+import { checkAIToken } from "./api";
+
+describe("checkAIToken (R11)", () => {
+  it("returns 'labels' on 400 ai_label_missing", async () => {
+    stubFetch(400, { error: "ai_label_missing", message: "AI session saves need a model and a run name" });
+    expect(await checkAIToken("ai-token-test", "", "")).toBe("labels");
+  });
+  it("still returns the identity for a good token with labels", async () => {
+    stubFetch(200, { caller: "ai_session", actor: "ai", ai: { model: "m", session: "s" } });
+    expect(await checkAIToken("ai-token-test", "m", "s")).toMatchObject({ caller: "ai_session" });
+  });
+  it("401 stays false", async () => {
+    stubFetch(401, { error: "unauthorized" });
+    expect(await checkAIToken("bad", "m", "s")).toBe(false);
+  });
+});

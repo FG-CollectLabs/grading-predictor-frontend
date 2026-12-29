@@ -995,9 +995,18 @@ export interface TemplateView {
   relearn?: TemplateRelearnState | null;
   remeasure_count?: number;
 }
+/** collectibles-hq#265: the card's front template as the copy page's status line reads it (older backends: absent) */
+export interface TemplateStatusInfo {
+  status: string; // none | pending | draft | active | failed
+  build_state?: string;
+  error?: string | null;
+  approval?: string;
+  learn_due?: boolean;
+}
 export interface TemplateRelearnPreview {
   applies: boolean; reason?: string; card_id: number; remeasure_count: number;
   template: { status: string; mode: string; updated_at: string; source_measurement_id: number | null } | null;
+  template_status?: TemplateStatusInfo;
 }
 /** the save's answer when relearn_template was sent (R14, R15) */
 export interface TemplateRelearnResult {
