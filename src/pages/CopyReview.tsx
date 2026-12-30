@@ -185,7 +185,7 @@ export default function CopyReview() {
   const prefetched = useRef<Promise<CopyList | null> | null>(null);
   useEffect(() => {
     const p = listParams();
-    prefetched.current = focusStation && !["templates", "set-templates"].includes(p.get("queue") ?? "") ? api.listCopies(p).catch(() => null) : null;
+    prefetched.current = focusStation && !["templates", "set-templates", "approve"].includes(p.get("queue") ?? "") ? api.listCopies(p).catch(() => null) : null;
   }, [listParams, copyId, focusStation]);
 
   const goNext = useCallback(async (skipThis = false) => {
@@ -196,6 +196,28 @@ export default function CopyReview() {
     if (skipThis) {
       skipped.add(copyId);
       sessionStorage.setItem("skippedCopies", JSON.stringify([...skipped].slice(-500)));
+    }
+    // Templates › To approve's Adjust (collectibles-hq#170 R8, R14): a version that isn't live gets the
+    // fix proposed as a new version (a live one relearns from the save itself); the adjust answers a
+    // spot check "disagree" when the version was one; then back to the queue with the card in focus
+    if (p.get("queue") === "approve") {
+      const card = Number(p.get("card")), version = Number(p.get("version"));
+      const back = new URLSearchParams({ tab: p.get("tab") ?? "first_of_layout", card: String(card || "") });
+      if (!skipThis && card && version) {
+        try {
+          if (p.get("live") !== "1") {
+            const c = await api.getCentering(copyId);
+            const front = c.measurements.filter((m) => m.side === "front" && m.status === "accepted").sort((a, b) => b.id - a.id)[0];
+            if (front) await api.proposeTemplateVersion(card, { source_measurement_id: front.id, note: "adjusted on the approval page" });
+          }
+          await api.spotCheckAnswer({ card_id: card, version, answer: "disagree", via: "adjust" }).catch(() => null);
+          back.set("adjusted", "1");
+        } catch (e) {
+          back.set("adjust_error", e instanceof Error ? e.message : String(e));
+        }
+      }
+      navigate(`/templates/approve?${back.toString()}`);
+      return;
     }
     // the Golden set page's "Fix it" (collectibles-hq#172 R4): back to the same side, still unconfirmed
     if (p.get("queue") === "golden") {

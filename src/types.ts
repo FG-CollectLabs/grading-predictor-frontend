@@ -1396,3 +1396,121 @@ export interface FamilyDryRun {
   proposed?: FamilyProposal | null; cards?: FamilyFit[];
   tolerance_mm?: number; saved?: boolean; family_id?: number; reason?: string;
 }
+
+// ── Templates › To approve (collectibles-hq#170) ────────────────────────────
+export type ApprovalTab = "first_of_layout" | "ai_live" | "spot_checks" | "failed" | "approved";
+
+/** one test copy: passed | failed | unusable | not_run (nothing missing reads as passed) */
+export interface TestSlot {
+  copy_id: number | null;
+  result: "passed" | "failed" | "unusable" | "not_run";
+  failed?: string[];
+  error?: string;
+}
+
+export interface TemplateNote {
+  id: number;
+  version: number | null;
+  text: string;
+  by: string;
+  actor?: string;
+  ai?: { model: string; session: string } | null;
+  at: string;
+}
+
+export interface SpotCheckAnswer {
+  answer: "agree" | "disagree";
+  by: string;
+  at: string;
+  via?: string;
+}
+
+export interface ApprovalRow {
+  card_id: number;
+  card_name: string;
+  set_name: string;
+  card_number: string;
+  image_url?: string | null;
+  version: number;
+  version_id: number;
+  status: TemplateVersionStatus;
+  change: string;
+  live: boolean;
+  origin: "engine" | "ai" | "person" | "unknown";
+  origin_source?: "version" | "ai_mark";
+  created: TemplateCheckpoint & { origin?: string };
+  source_measurement_id: number | null;
+  source_copy_id: number | null;
+  /** null: no source measurement; a side null: not checked */
+  gaps_mm: { left: number | null; right: number | null; top: number | null; bottom: number | null } | null;
+  family: { id: number; name: string } | null;
+  family_approved: boolean;
+  first_of_layout: boolean;
+  copies_affected: number;
+  test: { ran: boolean; passed: boolean | null; reason: string; stage: string; slots: TestSlot[] };
+  ai_validated: TemplateCheckpoint | null;
+  approved_by_phil: TemplateCheckpoint | null;
+  override?: { by: string; at: string; reason: string } | null;
+  notes: TemplateNote[];
+  /** present only once answered */
+  spot_check?: SpotCheckAnswer;
+}
+
+export interface FamilyReportRow {
+  family_id: number;
+  family_name: string;
+  answered: number;
+  disagreed: number;
+  /** null: no answers */
+  rate: number | null;
+}
+
+export interface ApprovalQueue {
+  tab: ApprovalTab;
+  counts: Record<ApprovalTab, number>;
+  items: ApprovalRow[];
+  total: number;
+  limit: number;
+  offset: number;
+  family_report: FamilyReportRow[];
+  spot_check_pct?: number;
+  gate_on?: boolean;
+  as_of?: string;
+  migration_missing?: boolean;
+  message?: string;
+}
+
+export interface ApproveVersionResult {
+  dry_run?: boolean;
+  action?: "approve_only" | "swap" | "override";
+  remeasure_count?: number;
+  remeasuring?: number;
+  status?: TemplateVersionStatus;
+  approved?: boolean;
+  checkpoints?: TemplateCheckpoints;
+  spot_check?: SpotCheckAnswer;
+}
+
+export interface RejectDryRun {
+  dry_run?: boolean;
+  outcome: "previous_back" | "needs_template" | "not_live";
+  previous_version?: number | null;
+  remeasure_count?: number;
+  message?: string;
+}
+
+export interface RejectResult extends RejectDryRun {
+  rejected?: boolean;
+  remeasuring?: number;
+  live_status?: string;
+  spot_check?: SpotCheckAnswer;
+}
+
+export interface BulkApproveResult {
+  dry_run?: boolean;
+  remeasure_count?: number;
+  rows?: { card_id: number; version: number; action?: string; code?: string; message?: string; remeasure_count: number }[];
+  approved?: number;
+  refused?: number;
+  results?: { card_id: number; version: number; approved: boolean; action?: string; remeasuring?: number; code?: string; message?: string; spot_check?: SpotCheckAnswer }[];
+}
