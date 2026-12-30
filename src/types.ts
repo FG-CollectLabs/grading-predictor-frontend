@@ -486,7 +486,7 @@ export interface AIUsageSummary {
 
 // ── Step-by-step review ──────────────────────────────────────────────────────
 
-export type StepId = "card" | "listing" | "cert" | "photos" | "front_outer" | "front_inner" | "back_outer" | "back_inner" | "corners" | "edges" | "complete";
+export type StepId = "card" | "listing" | "cert" | "photos" | "front_outer" | "front_inner" | "back_outer" | "back_inner" | "corners" | "edges" | "surface" | "complete";
 export type StepDecision = "approved" | "fixed" | "rejected" | "skipped";
 
 export interface ReviewStepState {
@@ -528,7 +528,7 @@ export interface ReviewSteps {
 
 // ── Factory stations ─────────────────────────────────────────────────────────
 
-export type StationId = "card" | "grade" | "cert" | "photos" | "front" | "back" | "corners" | "edges";
+export type StationId = "card" | "grade" | "cert" | "photos" | "front" | "back" | "corners" | "edges" | "surface";
 export type StationState = "upstream" | "queued" | "high" | "medium" | "low" | "reviewed" | "removed" | "n/a" | "scans" | "reserve";
 
 export interface StationStats {
@@ -719,7 +719,13 @@ export interface RawCalibration {
 
 // corner / edge condition (backend condition.go)
 export type Severity = "none" | "minor" | "major" | "unsure";
-export type ConditionFindings = Partial<Record<"front" | "back", Partial<Record<"corners" | "edges", Record<string, Record<string, Severity>>>>>>;
+export type ConditionKind = "corners" | "edges" | "surface";
+export type ConditionFindings = Partial<Record<"front" | "back", Partial<Record<ConditionKind, Record<string, Record<string, Severity>>>>>>;
+// collectibles-hq#175: can't judge per side and kind (R7)
+export type CantJudgeReason = "too_small" | "glare" | "slab_scratches";
+export type CantJudge = Partial<Record<"front" | "back", Partial<Record<ConditionKind, CantJudgeReason>>>>;
+/** GET /v1/copies/{id}/condition `sides`: the photo the tiles are cut from and its tier (absent: no outline). */
+export interface ConditionSide { image_id: number; px_per_mm: number; tier: "A" | "B" | "C" }
 export interface ConditionReview {
   id: number; placed_by: string; findings: ConditionFindings; corners_clean: boolean | null; edges_clean: boolean | null;
   photo_ok: boolean | null; confidence: number | null; note: string | null; created_at: string;
@@ -730,6 +736,9 @@ export interface ConditionReview {
   blind?: boolean | null;
   px_per_mm?: Partial<Record<"front" | "back", number>> | null;
   min_visible_mm?: Partial<Record<"front" | "back", number>> | null;
+  // collectibles-hq#175 (optional: older backends don't send them)
+  cant_judge?: CantJudge | null;
+  surface_clean?: boolean | null;
 }
 // GET /v1/copies/{id}/corner-readings (backend corner_readings.go): the corner
 // check's per-corner readings from the measurement the odds use. Every field
@@ -755,8 +764,11 @@ export interface CornerReadings {
 }
 // where an issue is: a circle on that part's inspection tile (fractions: x, r of its width, y of its height)
 export interface ConditionMark {
-  side: "front" | "back"; kind: "corners" | "edges"; part: string; issue?: string; severity?: string;
+  side: "front" | "back"; kind: ConditionKind; part: string; issue?: string; severity?: string;
   x: number; y: number; r: number; note?: string;
+  // collectibles-hq#175 R5: how sure, the photo (cert_images id) the tile was cut from, on the card or maybe the slab.
+  // null when saved without them (never filled in).
+  confidence?: "low" | "medium" | "high" | null; photo?: number | null; origin?: "on_card" | "could_be_slab" | "cant_tell" | null;
   // filled in by the backend (collectibles-hq#60): diameter in mm, curve / straight, and the defect
   size_mm?: number; defect?: string; zone?: "curve" | "straight";
 }
@@ -1395,4 +1407,32 @@ export interface FamilyDryRun {
   name: string; game: string; set: string;
   proposed?: FamilyProposal | null; cards?: FamilyFit[];
   tolerance_mm?: number; saved?: boolean; family_id?: number; reason?: string;
+}
+
+// ── collectibles-hq#175: why a 9 is a 9, and the Defects page ──
+export interface ReasonCandidate {
+  review_id: number; side: "front" | "back"; kind: ConditionKind; part: string; issue: string;
+  defect?: string; size_mm?: number | null; severity?: string;
+}
+export interface ReasonPick {
+  id: number; review_id: number; findings: ReasonCandidate[]; no_visible_reason: boolean;
+  picked_by: string; actor_kind: "person" | "ai_session"; confirms_pick_id: number | null; created_at: string;
+  actor?: string; ai?: AILabel | null;
+}
+export interface ReasonState {
+  grade_is_9: boolean; revealed: boolean; review_id: number; candidates: ReasonCandidate[];
+  picks: ReasonPick[]; current: ReasonPick | null; current_ai: ReasonPick | null;
+}
+export type DefectVerdict = "explains_9" | "no_difference" | "too_few" | "not_reviewed";
+export interface DefectCell {
+  reviewed: number; flawed: number; rate: number | null; low: number | null; high: number | null;
+  could_be_slab: number; unsure: number; cant_judge: number; unchecked: number;
+}
+export interface DefectTierCell { psa9: DefectCell; psa10: DefectCell; verdict: DefectVerdict }
+export interface DefectTypeRow { key: string; label: string; kind: ConditionKind; parent?: string; by_tier: Record<string, DefectTierCell> }
+export interface DefectStats {
+  as_of: string; tiers: string[];
+  sources: Record<"person" | "ai_session" | "ai_check", { copies: number; types: DefectTypeRow[] }>;
+  excluded: Record<"legacy" | "not_blind" | "ai_before_verified" | "other_grade", number>;
+  person_full_reviews: number; person_full_copies: number; notes: string[];
 }

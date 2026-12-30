@@ -155,7 +155,7 @@ export default function Copies() {
     if (params.has("qk")) setParams(new URLSearchParams(queueParams(params.toString())), { replace: true });
   }, [params, setParams]);
   // the corners / edges queues (collectibles-hq#60): photo tiers, and blind review by default
-  const condQueue = station === "corners" || station === "edges";
+  const condQueue = station === "corners" || station === "edges" || station === "surface"; // tier-sorted queues (surface: collectibles-hq#175)
   const blindList = condQueue && blindPref();
 
   useEffect(() => {

@@ -57,6 +57,7 @@ import type { GoldenCantSeeItem, GoldenNext, GoldenProgress, GoldenSide } from "
 import type { FamilyDryRun, OffFamilyResp } from "./types";
 import { dryRunQuery, dryRunSaveBody, offFamilyQuery, type DryRunForm, type OffFamilyFilter } from "./lib/families";
 import type { PhotoCheckDryRun, PhotoCheckMark, PhotoCheckMarkIn, PhotoCheckPick, PhotoCheckSuggestions } from "./types";
+import type { CantJudge, ConditionSide, DefectStats, ReasonCandidate, ReasonState } from "./types";
 
 /** collectibles-hq#169 R21: a dry run, or the count it showed */
 export interface TemplateCountBody { dry_run?: boolean; confirm_count?: number; override_reason?: string }
@@ -67,6 +68,7 @@ export function templateCountQuery(b: TemplateCountBody): string {
   if (b.confirm_count != null) q.set("confirm_count", String(b.confirm_count));
   return q.toString();
 }
+
 import { authReady, idToken } from "./lib/auth";
 import { aiHeaders, getAISession } from "./lib/aiSession";
 
@@ -458,11 +460,23 @@ export const api = {
   autoActions: () => get<{ categories: any[] }>(`/v1/auto-actions`),
   restoreCopy: (id: number, note = "") => post<{ restored: boolean }>(`/v1/copies/${id}/restore`, { note }),
   /** blind: nothing that can reveal the grade (no AI reviews, no notes) */
-  getCondition: (id: number, opts?: { blind?: boolean }) => get<{ reviews: ConditionReview[]; issues: Record<string, Record<string, boolean>>; parts: Record<string, Record<string, boolean>>; blind?: boolean }>(`/v1/copies/${id}/condition${opts?.blind ? "?blind=1" : ""}`),
+  getCondition: (id: number, opts?: { blind?: boolean }) => get<{
+    reviews: ConditionReview[]; issues: Record<string, Record<string, boolean>>; parts: Record<string, Record<string, boolean>>; blind?: boolean;
+    /** collectibles-hq#175 (optional: older backends): the photo and tier per side, and who has seen the grade */
+    sides?: Partial<Record<"front" | "back", ConditionSide>>; revealed?: ("person" | "ai_session")[];
+  }>(`/v1/copies/${id}/condition${opts?.blind ? "?blind=1" : ""}`),
   /** per-corner readings (off-round, radius, worst corner, the photo's px/mm) */
   getCornerReadings: (id: number) => get<CornerReadings>(`/v1/copies/${id}/corner-readings`),
-  postCondition: (id: number, body: { by: "user"; findings: ConditionFindings; photo_ok?: boolean; note?: string; marks?: ConditionMark[]; blind?: boolean }) =>
-    post<{ id: number; corners_clean: boolean | null; edges_clean: boolean | null }>(`/v1/copies/${id}/condition`, body),
+  /** reveal: false keeps the grade hidden for the next blind step (collectibles-hq#175) */
+  postCondition: (id: number, body: { by: "user"; findings: ConditionFindings; photo_ok?: boolean; note?: string; marks?: ConditionMark[]; blind?: boolean; cant_judge?: CantJudge; reveal?: boolean }) =>
+    post<{ id: number; corners_clean: boolean | null; edges_clean: boolean | null; surface_clean?: boolean | null; blind?: boolean | null; revealed?: boolean }>(`/v1/copies/${id}/condition`, body),
+  // why a 9 is a 9 (collectibles-hq#175 R13)
+  getReason: (id: number) => getStatus<ReasonState>(`/v1/copies/${id}/reason`),
+  postReason: (id: number, body: { findings: ReasonCandidate[] } | { no_visible_reason: true }) => post<{ id: number; actor_kind: string }>(`/v1/copies/${id}/reason`, body),
+  /** Google sign-in only: take the AI's pick as yours */
+  confirmReason: (id: number, pickId: number) => post<{ id: number }>(`/v1/copies/${id}/reason/confirm`, { pick_id: pickId }),
+  /** the Defects page (R16-R20): counts only, cached a few minutes */
+  getDefects: () => getStatus<DefectStats>(`/v1/analytics/defects`),
   // repeat slabs by back image
   duplicateDryRun: () => get<DuplicateDryRun>(`/v1/duplicates/image-dry-run`),
   duplicateCandidates: (status: "open" | "same" | "different" | "all" = "open") => get<{ candidates: DuplicateCandidate[] }>(`/v1/duplicates/candidates?status=${status}`),

@@ -6,18 +6,19 @@ import type { CenteringMeasurement, CopyDetail, CopyList, CopyPhoto, ReviewSteps
 import CenteringEditor from "../components/CenteringEditor";
 import ConfirmAILines from "../components/ConfirmAILines";
 import TemplateStatusLine from "../components/TemplateStatusLine";
-import { actorText } from "../lib/aiSession";
+import { actorText, getAISession } from "../lib/aiSession";
 import ConditionStep from "../components/ConditionStep";
+import ReasonPicker from "../components/ReasonPicker";
 import AIRushButton from "../components/AIRushButton";
 import CopySummary from "../components/CopySummary";
 import CopyOdds from "../components/CopyOdds";
 import { FLAG_LABELS, StatusBadge, gradeText } from "./Copies";
-import { blindPref, isBlindStep, queueParams, sanitizeQueue, setBlindPref } from "../lib/blind";
+import { BLIND_STEPS, blindForced, blindPref, isBlindStep, queueParams, sanitizeQueue, setBlindPref } from "../lib/blind";
 
 // Pre-grading review of one copy, step by step, in the factory's order:
 //   0 correct card · 1 grade/grader · 2 cert · 3 front/back photos ·
 //   4 front centering (outer edge, then inner border) · 5 back centering ·
-//   6 corners · 7 edges (later) · then "Looks right & next".
+//   6 corners · 7 edges · 8 surface (optional, collectibles-hq#175) · then "Looks right & next".
 // Every decision is recorded (step state + an append-only history), so a step
 // approved too quickly can be reopened and redone. Data changes go through the
 // existing endpoints: picks and cert -> /review, measurements -> /centering.
@@ -35,7 +36,10 @@ const STEPS: Step[] = [
   { id: "back_inner", n: "5b", title: "Back · inner border" },
   { id: "corners", n: "6", title: "Corners" },
   { id: "edges", n: "7", title: "Edges" },
+  // optional (collectibles-hq#175 R1): not in REQUIRED, so it never changes when a copy is complete
+  { id: "surface", n: "8", title: "Surface (optional)" },
 ];
+const CONDITION_STEPS = new Set<StepId>(BLIND_STEPS);
 // steps a raw copy skips (no slab, no listing grade, no cert)
 const RAW_SKIP = new Set<StepId>(["card", "listing", "cert", "photos"]);
 const REQUIRED: StepId[] = ["card", "listing", "cert", "photos", "front_outer", "front_inner", "back_outer", "back_inner", "corners", "edges"];
@@ -108,7 +112,9 @@ export default function CopyReview() {
         const station = new URLSearchParams(window.location.hash.split("?")[1] ?? "").get("station");
         // a raw copy (sent for grade odds) has no slab: only the measuring steps apply
         const req = c.grader === "Raw" ? REQUIRED.filter((x) => !RAW_SKIP.has(x)) : REQUIRED;
-        const open = (station && req.find((x) => !done.has(x) && STEP_STATION[x] === station))
+        // the optional Surface step opens only from its own queue
+        const open = (station === "surface" && !done.has("surface") ? "surface" : undefined)
+          || (station && req.find((x) => !done.has(x) && STEP_STATION[x] === station))
           || req.find((x) => !done.has(x) && (c.grader === "Raw" || c.stations?.[STEP_STATION[x]] !== "high"));
         setActive(open ?? REQUIRED.find((x) => !done.has(x)) ?? "back_inner");
       })
@@ -131,8 +137,14 @@ export default function CopyReview() {
   const focusStation = new URLSearchParams(search).get("station");
   const [focus, setFocus] = useState(true);
   // blind while this step isn't saved; also while the copy is still opening from a corners / edges queue
-  const blind = isBlindStep(blindOn, active, savedSteps.has(active))
-    || (blindOn && !steps && (focusStation === "corners" || focusStation === "edges"));
+  // R10: an AI session is always blind (no switch)
+  const aiSession = !!getAISession();
+  const blindEff = blindOn || blindForced(aiSession);
+  const blind = isBlindStep(blindEff, active, savedSteps.has(active))
+    || (blindEff && !steps && (BLIND_STEPS as readonly string[]).includes(focusStation ?? ""));
+  // another blind condition step on this copy still to save: the save may keep the grade hidden for it
+  const blindLeft = (step: StepId) => blindEff && BLIND_STEPS.some((s) => s !== step && !savedSteps.has(s) && !decided.has(s)
+    && !(copy?.grader === "Raw"));
   // the queue's grade, grader, label… filters leave the URL (they'd name the grade)
   useEffect(() => {
     if (!blind) return;
@@ -151,8 +163,10 @@ export default function CopyReview() {
         setSteps(s);
         if (advance) {
           const done = new Set(s.steps.map((x) => x.step));
-          const i = REQUIRED.indexOf(step);
-          setActive(REQUIRED.slice(i + 1).find((x) => !done.has(x)) ?? REQUIRED[Math.min(i + 1, REQUIRED.length - 1)]);
+          // after Edges the optional Surface step comes next (collectibles-hq#175); it isn't required
+          const order: StepId[] = [...REQUIRED, "surface"];
+          const i = order.indexOf(step);
+          setActive(order.slice(i + 1).find((x) => !done.has(x)) ?? REQUIRED.find((x) => !done.has(x)) ?? step);
         }
       } catch (e) {
         setError(String(e));
@@ -528,12 +542,14 @@ export default function CopyReview() {
         <div className="min-w-0">
           {error && <div className="text-red-400 text-xs mb-2">{error}</div>}
           <StepHeader step={STEPS.find((s) => s.id === active)!} decision={decided.get(active)?.decision} machine={machine(active)} />
-          {(active === "corners" || active === "edges") && (
+          {CONDITION_STEPS.has(active) && (aiSession ? (
+            <div className="text-[11px] text-muted mb-2">Blind: always on in an AI session</div>
+          ) : (
             <label className="flex items-center gap-1.5 text-[11px] text-muted mb-2 cursor-pointer" title="hide the grade, the listing and the AI's call until you save this step">
               <input type="checkbox" checked={blindOn} onChange={(e) => { setBlindOn(e.target.checked); setBlindPref(e.target.checked); }} />
               Blind: {blindOn ? "on" : "off"}
             </label>
-          )}
+          ))}
 
           {active === "card" && (
             <StepBody
@@ -749,13 +765,18 @@ export default function CopyReview() {
             );
           })}
 
-          {(active === "corners" || active === "edges") && (
-            <ConditionStep key={`${active}-${aiTick}-${blindOn ? "b" : "o"}`} kind={active} copyId={copy.id} version={centering.filter((m) => m.status !== "superseded").map((m) => m.id).join("-")}
-              blind={blind} revealText={gradeText(copy)} onSaved={() => setSavedSteps((s) => new Set(s).add(active))}
+          {(active === "corners" || active === "edges" || active === "surface") && (
+            <ConditionStep key={`${active}-${aiTick}-${blindEff ? "b" : "o"}`} kind={active} copyId={copy.id} version={centering.filter((m) => m.status !== "superseded").map((m) => m.id).join("-")}
+              blind={blind} revealText={gradeText(copy)} canKeepHidden={blind && blindLeft(active)}
+              onSaved={() => setSavedSteps((s) => new Set(s).add(active))}
+              onKeptHidden={() => setSavedSteps((s) => new Set(s).add(active))}
               onDone={(decision, info) => record(active, decision, { payload: info })} />
           )}
 
-          {active !== "corners" && active !== "edges" && decided.get(active) && (
+          {/* why a 9 is a 9 (collectibles-hq#175 R13): only once the grade is shown; the picker hides itself before the reveal */}
+          {!blind && copy.grade === 9 && <div className="mt-3"><ReasonPicker copyId={copy.id} tick={savedSteps.size + (steps?.steps.length ?? 0)} /></div>}
+
+          {!CONDITION_STEPS.has(active) && decided.get(active) && (
             <div className="text-[10px] text-muted mt-3">
               Decided {decided.get(active)!.decision} by {actorText(decided.get(active)!.actor, decided.get(active)!.ai, decided.get(active)!.decided_by)} · {new Date(decided.get(active)!.decided_at).toLocaleString()}.
               Redo it above to change it (the earlier decision stays in the history).
@@ -872,14 +893,14 @@ function RemoveCopy({ busy, onRemove }: { busy: boolean; onRemove: (reason: stri
 
 const STATION_TITLE: Record<string, string> = {
   card: "card identification", grade: "grader & grade", cert: "cert number", photos: "front & back photos",
-  front: "front centering", back: "back centering",
+  front: "front centering", back: "back centering", surface: "surface",
 };
 
 // which factory station a review step belongs to
 const STEP_STATION: Record<string, string> = {
   card: "card", listing: "grade", cert: "cert", photos: "photos",
   front_outer: "front", front_inner: "front", back_outer: "back", back_inner: "back",
-  corners: "corners", edges: "edges",
+  corners: "corners", edges: "edges", surface: "surface",
 };
 
 const MACHINE: Record<string, { icon: string; cls: string; text: string }> = {

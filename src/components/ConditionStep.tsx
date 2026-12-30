@@ -2,8 +2,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api";
 import AuthImg, { openAuthImage } from "./AuthImg";
 import { OverlayToggle, useOverlays } from "../lib/overlays";
-import type { ConditionMark, ConditionFindings, ConditionReview, CornerReadings as Readings, Severity, StepDecision } from "../types";
-import { ISSUES, PARTS, agreesWithAI, cleanOf, countFlagged, countUnset, initialGrid, missingMarks, saveLabel, setPartOk, setRows, type Grid } from "../lib/conditionGrid";
+import type { CantJudge, CantJudgeReason, ConditionMark, ConditionFindings, ConditionReview, ConditionSide, CornerReadings as Readings, Severity, StepDecision } from "../types";
+import { ISSUES, PARTS, agreesWithAI, cleanOf, countFlagged, countUnset, defaultCantJudge, initialGrid, marksIncomplete, missingMarks, saveLabel, setPartOk, setRows, type Grid, type Kind } from "../lib/conditionGrid";
+import { getAISession } from "../lib/aiSession";
 import { TILE_PX_PER_MM, defectsFor, fmtMM, rFromDrag, sizeMM, tileWidthPx } from "../lib/markGeometry";
 import { cleanText, minVisibleMM } from "../lib/photoTier";
 import { sessionSeed, shuffledParts } from "../lib/blind";
@@ -19,6 +20,12 @@ import InspectionPanel from "./InspectionPanel";
 // ok); a minor / major row needs a circle, drawn to the size of the defect;
 // in blind mode nothing here shows the AI's call or anything else that could
 // name the grade until you save.
+//
+// collectibles-hq#175: step 8 Surface (the card face, one tile per side);
+// "can't judge" per side (too small / glare / slab scratches; Surface on a
+// tier C side opens with "too small"); every minor / major circle says how
+// sure, which photo and whether it may be the slab; a blind save either shows
+// the grade (records the reveal) or keeps it hidden for the next blind step.
 
 const SEV: Severity[] = ["none", "minor", "major", "unsure"];
 const SEV_CLS: Record<Severity, string> = {
@@ -26,14 +33,19 @@ const SEV_CLS: Record<Severity, string> = {
 };
 const label = (p: string) => p.replace("_", " ");
 type Side = "front" | "back";
-type Kind = "corners" | "edges";
+const CANT: [CantJudgeReason, string][] = [["too_small", "too small"], ["glare", "glare"], ["slab_scratches", "slab scratches"]];
+const KIND_TITLE: Record<Kind, string> = { corners: "corners", edges: "edges", surface: "surface" };
 
-export default function ConditionStep({ kind, copyId, version, blind = false, revealText, onSaved, onDone }: {
+export default function ConditionStep({ kind, copyId, version, blind = false, revealText, canKeepHidden = false, onSaved, onKeptHidden, onDone }: {
   kind: Kind; copyId: number; version: string;
   /** blind mode (R19-R22): no AI call, no readings, tiles in random order; the grade is shown after saving */
   blind?: boolean; revealText?: string; onSaved?: () => void;
+  /** another blind condition step is left on this copy: offer "keep it hidden for the next step" (collectibles-hq#175) */
+  canKeepHidden?: boolean; onKeptHidden?: () => void;
   onDone: (d: StepDecision, info: Record<string, unknown>) => unknown;
 }) {
+  const aiSession = !!getAISession();
+  const mineBy = aiSession ? "ai_session:" : "user:";
   // blind is decided when the step opens; saving reveals, but this step keeps its layout
   const [blindAtOpen] = useState(blind);
   const [ai, setAi] = useState<ConditionReview | null>(null);
@@ -47,18 +59,31 @@ export default function ConditionStep({ kind, copyId, version, blind = false, re
   const [err, setErr] = useState<string | null>(null);
   // after a blind save: the grade and the AI's call, then Next
   const [reveal, setReveal] = useState<{ id: number; flagged: number; ai: ConditionReview | null } | null>(null);
+  // collectibles-hq#175: per side the photo and tier (absent on an older backend), who has seen the grade, can't judge
+  const [sides, setSides] = useState<Partial<Record<Side, ConditionSide>> | undefined>(undefined);
+  const [revealed, setRevealed] = useState<string[] | undefined>(undefined);
+  const [cj, setCj] = useState<Partial<Record<Side, CantJudgeReason>>>({});
 
   useEffect(() => {
     api.getCondition(copyId, { blind: blindAtOpen }).then((r) => {
       const a = blindAtOpen ? null : r.reviews.find((x) => x.placed_by.startsWith("ai:")) ?? null;
-      const m = r.reviews.find((x) => x.placed_by.startsWith("user:")) ?? null;
+      const m = r.reviews.find((x) => x.placed_by.startsWith(mineBy)) ?? null;
       setAi(a);
       setMine(m);
       setMarks((m?.marks ?? []).filter((x) => x.kind === kind));
       setGrid(initialGrid(kind, a, m));
+      setSides(r.sides);
+      setRevealed(r.revealed);
+      // your earlier can't judge for this kind, else R8's default (Surface on a tier C side)
+      const c: Partial<Record<Side, CantJudgeReason>> = {};
+      for (const side of ["front", "back"] as const) {
+        const v = m?.cant_judge?.[side]?.[kind] ?? (m?.findings?.[side]?.[kind] ? undefined : defaultCantJudge(kind, r.sides?.[side]?.tier ?? null));
+        if (v) c[side] = v;
+      }
+      setCj(c);
     }).catch((e: unknown) => setErr(String(e)));
     api.getCornerReadings(copyId).then(setReadings).catch(() => setReadings(null));
-  }, [copyId, kind, blindAtOpen]);
+  }, [copyId, kind, blindAtOpen, mineBy]);
 
   const flagged = useMemo(() => countFlagged(grid, kind), [grid, kind]);
   const unset = useMemo(() => countUnset(grid, kind), [grid, kind]);
@@ -71,6 +96,13 @@ export default function ConditionStep({ kind, copyId, version, blind = false, re
     return out;
   }), [marks, grid]);
   const noDefect = synced.filter((m) => (m.severity === "minor" || m.severity === "major") && defectsFor(kind, m.issue).length > 1 && !m.defect).length;
+  // R5: the site saves a minor / major circle only with how sure, the photo and the origin (when the backend has them)
+  const newBackend = sides !== undefined;
+  const withPhoto = (m: ConditionMark): ConditionMark => (m.photo || !sides?.[m.side] ? m : { ...m, photo: sides[m.side]!.image_id });
+  const judged = synced.filter((m) => !cj[m.side]).map(withPhoto);
+  const incomplete = newBackend ? marksIncomplete(judged).length : 0;
+  const noNote = judged.filter((m) => m.kind === "surface" && m.issue === "other" && !m.note?.trim()).length;
+  const blocked = missing.filter((x) => !cj[x.split(" ")[0] as Side]).length > 0 || noDefect > 0 || incomplete > 0 || noNote > 0;
   const agrees = useMemo(() => agreesWithAI(grid, ai, kind), [grid, ai, kind]);
 
   const set = (side: Side, p: string, iss: string, v: Severity) =>
@@ -84,17 +116,32 @@ export default function ConditionStep({ kind, copyId, version, blind = false, re
     return mine?.min_visible_mm?.[side] ?? null;
   };
 
-  const save = async () => {
+  const save = async (keepHidden = false) => {
     setBusy(true);
     setErr(null);
     try {
-      // only the rows you set (R1): an unchecked row is left out, not saved as ok
+      // only the rows you set (R1): an unchecked row is left out, not saved as ok; a can't-judge side has none
       const rows = setRows(grid, kind);
       const findings: ConditionFindings = {};
-      for (const side of ["front", "back"] as const) if (rows[side]) findings[side] = { [kind]: rows[side] };
+      for (const side of ["front", "back"] as const) if (rows[side] && !cj[side]) findings[side] = { [kind]: rows[side] };
       // the other kind's circles from your last review are kept
       const other = (mine?.marks ?? []).filter((x) => x.kind !== kind);
-      const r = await api.postCondition(copyId, { by: "user", findings, note: note.trim() || undefined, marks: [...other, ...synced], blind: blindAtOpen });
+      const cantJudge: CantJudge = {};
+      for (const side of ["front", "back"] as const) if (cj[side]) cantJudge[side] = { [kind]: cj[side] };
+      const r = await api.postCondition(copyId, {
+        by: "user", findings, note: note.trim() || undefined, marks: [...other, ...judged], blind: blindAtOpen,
+        ...(Object.keys(cantJudge).length ? { cant_judge: cantJudge } : {}),
+        // older backends don't know reveal: send it only when the server reports reveals
+        ...(blindAtOpen && revealed !== undefined ? { reveal: !keepHidden } : {}),
+      });
+      if (blindAtOpen && keepHidden) {
+        // the grade stays hidden: the AI's call is read for the step decision but not shown
+        const full = await api.getCondition(copyId).catch(() => null);
+        const a = full?.reviews.find((x) => x.placed_by.startsWith("ai:")) ?? null;
+        onKeptHidden?.();
+        await onDone(agreesWithAI(grid, a, kind) ? "approved" : "fixed", { condition_review: r.id, flagged, blind: true, kept_hidden: true });
+        return;
+      }
       if (blindAtOpen) {
         // the AI's call, now that yours is in (for the step decision and the reveal)
         const full = await api.getCondition(copyId).catch(() => null);
@@ -126,14 +173,32 @@ export default function ConditionStep({ kind, copyId, version, blind = false, re
 
   // the tiles: by side, or in a random order mixing sides in blind mode (R20)
   const order = useMemo(() => blindAtOpen ? shuffledParts((copyId * 7919) ^ sessionSeed(), kind) : null, [blindAtOpen, copyId, kind]);
+  const myKind = aiSession ? "ai_session" : "person";
+  const seenGrade = blindAtOpen && !reveal && !!revealed?.includes(myKind);
+  const cantRow = (side: Side) => (
+    <span className="flex items-center gap-1 text-[10px] text-muted">
+      can't judge:
+      {CANT.map(([v, l]) => (
+        <button key={v} onClick={() => setCj((c) => ({ ...c, [side]: c[side] === v ? undefined : v }))}
+          className={`border rounded px-1 ${cj[side] === v ? "border-purple text-purple" : "border-border hover:text-[#e6edf3]"}`}>{l}</button>
+      ))}
+      {cj[side] && <button onClick={() => setCj((c) => ({ ...c, [side]: undefined }))} className="text-accent hover:underline">clear (judge it)</button>}
+    </span>
+  );
   const showAI = !blindAtOpen || !!reveal;
-  const partRow = (side: Side, p: string) => (
+  const partRow = (side: Side, p: string) => cj[side] ? (
+    <div key={`${side}-${p}`} className="bg-surface border border-purple/40 rounded p-2 text-[10px] text-muted flex flex-wrap items-center gap-2">
+      <span className="font-semibold text-[#e6edf3]">{side} · {label(p)}</span>
+      <span className="text-purple">can't judge {KIND_TITLE[kind]} on the {side}: {cj[side]!.replace("_", " ")}</span>
+      {cantRow(side)}
+    </div>
+  ) : (
     <PartRow key={`${side}-${p}`} kind={kind} side={side} part={p} src={api.inspectPartUrl(copyId, side, p, version)}
       values={grid[side]?.[p] ?? {}} ai={showAI ? ai?.findings?.[side]?.[kind]?.[p] : undefined} set={(iss, v) => set(side, p, iss, v)}
       allOk={() => setGrid((g) => setPartOk(g, kind, side, p))}
       aiMarks={showAI ? (ai?.marks ?? []).filter((m) => m.side === side && m.kind === kind && m.part === p) : []}
       myMarks={synced.filter((m) => m.side === side && m.part === p)}
-      addMark={(m) => setMarks((ms) => [...ms, { ...m, side, kind, part: p }])}
+      addMark={(m) => setMarks((ms) => [...ms, { ...m, side, kind, part: p, photo: sides?.[side]?.image_id ?? m.photo }])}
       updateMark={(i, m) => setMarks((ms) => {
         const mineHere = ms.filter((x) => x.side === side && x.part === p);
         const target = mineHere[i];
@@ -150,21 +215,24 @@ export default function ConditionStep({ kind, copyId, version, blind = false, re
       <div className="text-muted">
         {kind === "corners"
           ? "Each corner, front and back: whitening, a softened or rounded tip, dings / bends, foil chipping. Slab plastic, rails and glare aren't damage."
-          : "Each edge between the corners (card below the strip): whitening or chips, a rough cut, dents, layer splits, ink. Slab plastic and glare aren't damage."}
-        {" "}A row you don't set is saved as unchecked, not as ok.
+          : kind === "edges"
+          ? "Each edge between the corners (card below the strip): whitening or chips, a rough cut, dents, layer splits, ink. Slab plastic and glare aren't damage."
+          : "The card face inside its cut, front and back: scratches, print lines, dents or creases, stains, anything else (with a note). Slab scratches and glare aren't damage: circle them as \"could be slab\", or say you can't judge."}
+        {" "}A row you don't set is saved as unchecked, not as ok. "Can't judge" is its own answer: not ok, not a flaw.
       </div>
-      {!blindAtOpen && <InspectionPanel kind={kind} copyId={copyId} />}
+      {!blindAtOpen && kind !== "surface" && <InspectionPanel kind={kind} copyId={copyId} />}
+      {seenGrade && <div className="text-[10px] text-yellow">You've already seen this copy's grade: this review is saved as not blind.</div>}
       {showAI && (
         <div className="bg-surface border border-border rounded p-2 space-y-1">
           <div className="flex flex-wrap gap-2 items-baseline">
             <span className="font-semibold">AI check</span>
             {ai ? (
               <span className="text-muted">
-                {(() => { const c = kind === "corners" ? ai.corners_clean : ai.edges_clean; return c === true ? "clean" : c === false ? "flagged something" : "not every row checked"; })()} · confidence {ai.confidence?.toFixed(2) ?? "—"}
+                {(() => { const c = kind === "corners" ? ai.corners_clean : kind === "edges" ? ai.edges_clean : ai.surface_clean; return c === true ? "clean" : c === false ? "flagged something" : "not every row checked"; })()} · confidence {ai.confidence?.toFixed(2) ?? "—"}
                 {ai.photo_ok === false && <span className="text-yellow"> · photos too poor to judge</span>}
                 {ai.note && <> · “{ai.note}”</>}
               </span>
-            ) : <span className="text-muted">no AI look yet (AI runs only on request: Run AI checks now); judge it yourself below</span>}
+            ) : <span className="text-muted">{kind === "surface" ? "no AI look at the surface (people only)" : "no AI look yet (AI runs only on request: Run AI checks now); judge it yourself below"}</span>}
             {mine && !reveal && <span className="text-green ml-auto">you reviewed this {new Date(mine.created_at).toLocaleDateString()}{mine.level === "legacy" ? " (before unchecked rows were kept apart: its ok rows aren't loaded)" : ""}</span>}
           </div>
         </div>
@@ -176,13 +244,17 @@ export default function ConditionStep({ kind, copyId, version, blind = false, re
         </div>
       )}
       {order ? (
-        <div className={kind === "corners" ? "grid gap-2 md:grid-cols-2" : "space-y-2"}>{order.map(({ side, part }) => partRow(side, part))}</div>
+        <div className="space-y-2">
+          <div className="flex flex-wrap gap-3">{(["front", "back"] as const).map((s) => <span key={s} className="text-[10px] text-muted">{s} {cantRow(s)}</span>)}</div>
+          <div className={kind === "corners" ? "grid gap-2 md:grid-cols-2" : "space-y-2"}>{order.map(({ side, part }) => partRow(side, part))}</div>
+        </div>
       ) : (["front", "back"] as const).map((side) => (
         <div key={side} className="space-y-2">
           <div className="flex items-center gap-2">
             <span className="text-[10px] uppercase tracking-widest text-muted">{side}</span>
             {minVisible(side) != null && <span className="text-[10px] text-muted">{cleanText(minVisible(side)!)}</span>}
             <button onClick={() => openAuthImage(api.inspectUrl(copyId, side, version))} className="text-[10px] text-muted hover:text-accent">whole sheet ↗</button>
+            {cantRow(side)}
             {side === "front" && <OverlayToggle className="ml-auto" />}
           </div>
           {kind === "corners" && <CornerReadings copyId={copyId} side={side} />}
@@ -201,11 +273,19 @@ export default function ConditionStep({ kind, copyId, version, blind = false, re
           <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} placeholder="note (optional): e.g. whitening on the back top-left, only visible at full size"
             className="w-full bg-bg border border-border rounded px-2 py-1 outline-none focus:border-accent" />
           <div className="flex flex-wrap items-center gap-2">
-            <button disabled={busy || missing.length > 0 || noDefect > 0} onClick={save}
+            <button disabled={busy || blocked} onClick={() => save(false)}
               className="bg-accent text-bg font-semibold px-3 py-1.5 rounded hover:bg-accent/90 disabled:opacity-40">
-              {saveLabel(kind, flagged, unset)}
+              {blindAtOpen && !seenGrade ? "Save and show the grade" : saveLabel(kind, flagged, unset)}
             </button>
-            {missing.length > 0 && <span className="text-yellow">needs a circle: {missing.join(", ")}</span>}
+            {blindAtOpen && !seenGrade && canKeepHidden && revealed !== undefined && (
+              <button disabled={busy || blocked} onClick={() => save(true)} title="save these findings and go to the next blind step without seeing the grade"
+                className="border border-accent/60 text-accent px-3 py-1.5 rounded hover:bg-accent/10 disabled:opacity-40">
+                Save, keep it hidden for the next step
+              </button>
+            )}
+            {missing.filter((x) => !cj[x.split(" ")[0] as Side]).length > 0 && <span className="text-yellow">needs a circle: {missing.filter((x) => !cj[x.split(" ")[0] as Side]).join(", ")}</span>}
+            {incomplete > 0 && <span className="text-yellow">set how sure and on card / could be slab on {incomplete} circle{incomplete === 1 ? "" : "s"}</span>}
+            {noNote > 0 && <span className="text-yellow">"other" needs a note on {noNote} circle{noNote === 1 ? "" : "s"}</span>}
             {noDefect > 0 && <span className="text-yellow">pick what the whitening is (nick, edge wear{kind === "corners" ? ", uneven cut" : ""}) on {noDefect} circle{noDefect === 1 ? "" : "s"}</span>}
             {ai && !blindAtOpen && <span className="text-[10px] text-muted">{agrees ? "same as the AI's call" : "differs from the AI's call (saved as a correction)"}</span>}
             {err && <span className="text-red-400">{err}</span>}
@@ -218,7 +298,7 @@ export default function ConditionStep({ kind, copyId, version, blind = false, re
           {revealText && <span>This copy is <span className="font-semibold">{revealText}</span>.</span>}
           <span className="text-muted">
             Yours: {(() => { const c = cleanOf(grid, kind); return c === true ? "clean" : c === false ? `${reveal.flagged} issue${reveal.flagged === 1 ? "" : "s"}` : "not every row checked"; })()}
-            {reveal.ai ? ` · the AI's: ${(() => { const c = kind === "corners" ? reveal.ai.corners_clean : reveal.ai.edges_clean; return c === true ? "clean" : c === false ? "flagged something" : "not every row checked"; })()}` : " · no AI look"}
+            {reveal.ai ? ` · the AI's: ${(() => { const c = kind === "corners" ? reveal.ai.corners_clean : kind === "edges" ? reveal.ai.edges_clean : reveal.ai.surface_clean; return c === true ? "clean" : c === false ? "flagged something" : "not every row checked"; })()}` : " · no AI look"}
           </span>
           <button autoFocus disabled={busy} onClick={next} onKeyDown={(e) => { if (e.key === "Enter") void next(); }}
             className="ml-auto bg-accent text-bg font-semibold px-3 py-1.5 rounded hover:bg-accent/90 disabled:opacity-40">Next →</button>
@@ -250,6 +330,7 @@ function PartRow({ kind, side, part, src, values, ai, set, allOk, aiMarks, myMar
   const box = useRef<HTMLDivElement>(null);
   const [show] = useOverlays();
   const corner = kind === "corners";
+  const face = kind === "surface";
   const natW = size?.[0] ?? tileWidthPx(kind, part);
   const mm = (r: number) => sizeMM(r, natW, TILE_PX_PER_MM[kind]);
   // the issue a new circle is for: the first flagged row here without one, else the first flagged, else the first issue
@@ -343,10 +424,10 @@ function PartRow({ kind, side, part, src, values, ai, set, allOk, aiMarks, myMar
   const none = "no measured outline for this side yet";
   const onImg = (el: HTMLImageElement) => setSize([el.naturalWidth, el.naturalHeight]);
   const handlers = { onPointerDown: down, onPointerMove: move, onPointerUp: up, onPointerCancel: up };
-  const img = corner ? (
+  const img = corner || face ? (
     <div ref={box} className={`relative inline-block shrink-0 touch-none ${adding ? "cursor-crosshair" : ""}`} {...handlers}>
-      <AuthImg src={src} alt={`${side} ${label(part)}`} onClick={adding ? undefined : () => setZoom(!zoom)} title={adding ? "drag from the centre of the defect to its edge" : "click to enlarge"} fallback={none}
-        onLoad={onImg} className={`rounded bg-bg block ${adding ? "" : "cursor-zoom-in"} ${zoom ? "w-[420px] max-w-full" : "w-40 h-40 object-contain"}`} />
+      <AuthImg src={src} alt={`${side} ${label(part)}`} onClick={adding ? undefined : () => setZoom(!zoom)} title={adding ? "drag from the centre of the defect to its edge" : "click to enlarge"} fallback={face ? "no measured outline for this side yet, or the photo is too small" : none}
+        onLoad={onImg} className={`rounded bg-bg block ${adding ? "" : "cursor-zoom-in"} ${face ? (zoom ? "w-[744px] max-w-full" : "w-[320px] max-w-full") : zoom ? "w-[420px] max-w-full" : "w-40 h-40 object-contain"}`} />
       {size && overlay(size[0], size[1])}
     </div>
   ) : (
@@ -359,7 +440,7 @@ function PartRow({ kind, side, part, src, values, ai, set, allOk, aiMarks, myMar
   const selMark = sel != null ? myMarks[sel] : undefined;
   const selDefects = selMark ? defectsFor(kind, selMark.issue) : [];
   return (
-    <div className={`bg-surface border rounded p-2 ${mineFlags ? "border-yellow/50" : "border-border"} ${corner ? "flex gap-3 items-start" : "space-y-2"}`}>
+    <div className={`bg-surface border rounded p-2 ${mineFlags ? "border-yellow/50" : "border-border"} ${corner || face ? "flex flex-wrap gap-3 items-start" : "space-y-2"}`}>
       <div className="space-y-1">
         {img}
         {live != null && <div className="text-[10px] text-sky-300 font-mono">{fmtMM(mm(live))} mm</div>}
@@ -392,11 +473,27 @@ function PartRow({ kind, side, part, src, values, ai, set, allOk, aiMarks, myMar
               <button key={d} onClick={() => updateMark(sel!, { defect: d })}
                 className={`border rounded px-1 ${selMark.defect === d ? "border-sky-400 text-sky-300" : "border-border text-muted hover:text-[#e6edf3]"}`}>{l}</button>
             ))}
+            {/* collectibles-hq#175 R5: how sure, and on the card or maybe the slab */}
+            <span className="text-muted ml-1">sure:</span>
+            {(["low", "medium", "high"] as const).map((c) => (
+              <button key={c} onClick={() => updateMark(sel!, { confidence: c })}
+                className={`border rounded px-1 ${selMark.confidence === c ? "border-sky-400 text-sky-300" : "border-border text-muted hover:text-[#e6edf3]"}`}>{c}</button>
+            ))}
+            <span className="text-muted ml-1">where:</span>
+            {([["on_card", "on the card"], ["could_be_slab", "could be the slab"], ["cant_tell", "can't tell"]] as const).map(([o, l]) => (
+              <button key={o} onClick={() => updateMark(sel!, { origin: o })}
+                className={`border rounded px-1 ${selMark.origin === o ? "border-sky-400 text-sky-300" : "border-border text-muted hover:text-[#e6edf3]"}`}>{l}</button>
+            ))}
+            {face && (
+              <input value={selMark.note ?? ""} maxLength={200} onChange={(e) => updateMark(sel!, { note: e.target.value })}
+                placeholder={selMark.issue === "other" ? "what it is (needed)" : "note (optional)"}
+                className="bg-bg border border-border rounded px-1 w-40 outline-none focus:border-accent" />
+            )}
             <button onClick={() => { removeMark(sel!); setSel(null); }} className="text-red-400 hover:underline ml-1" title="remove this circle">✕</button>
             <button onClick={() => setSel(null)} className="text-muted hover:underline">done</button>
           </div>
         )}
-        <div className={corner ? "space-y-1" : "flex flex-wrap gap-x-4 gap-y-1"}>
+        <div className={corner || face ? "space-y-1" : "flex flex-wrap gap-x-4 gap-y-1"}>
           {ISSUES[kind].map(([iss, l]) => {
             const v = values[iss]; // undefined: nobody checked this row, no button selected
             const aiV = ai?.[iss];
@@ -415,6 +512,7 @@ function PartRow({ kind, side, part, src, values, ai, set, allOk, aiMarks, myMar
                 {circles.map(([m, i]) => (
                   <button key={i} onClick={() => setSel(i)} className={`text-[9px] ${sel === i ? "text-sky-300" : "text-muted"} hover:underline`}>
                     ◯ {fmtMM(mm(m.r))} mm{defectsFor(kind, iss).length > 1 ? ` ${m.defect ? m.defect.replace("_", " ") : "?"}` : ""}
+                    {(v === "minor" || v === "major") && (!m.confidence || !m.origin) ? " · set sure / where" : m.origin && m.origin !== "on_card" ? ` · ${m.origin.replace(/_/g, " ")}` : ""}
                   </button>
                 ))}
               </div>
