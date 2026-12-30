@@ -1363,3 +1363,36 @@ export interface PhotoCheckSuggestion {
   key: string; current: number; suggested: number; rests_on: number; errors_now: number; errors_suggested: number;
 }
 export interface PhotoCheckSuggestions { marks: number; side_marks: number; suggestions: PhotoCheckSuggestion[]; not_enough: string[] }
+
+// collectibles-hq#291: Templates › Families (GET /v1/templates/off-family, GET|POST /v1/layout-families/dry-run)
+export type OffFamilyState = "off" | "fits" | "not_computed";
+export interface OffFamilyRow {
+  card_id: number;
+  card_name?: string | null; card_number?: string | null; set_name?: string | null; rarity?: string | null;
+  family_id: number; family_name: string; family_status?: string;
+  template_lr_mm?: number | null; template_tb_mm?: number | null;
+  family_lr_mm?: number | null; family_tb_mm?: number | null;
+  readings?: number;
+  diff_lr_mm?: number | null; diff_tb_mm?: number | null; diff_mm?: number | null;
+  state: OffFamilyState | string;
+  reason?: string;
+}
+export interface OffFamilyResp {
+  rows: OffFamilyRow[]; count?: number; tolerance_mm?: number;
+  versions_stored?: boolean; message?: string;
+}
+export interface FamilyProposal {
+  gaps_mm: { left?: number; right?: number; top?: number; bottom?: number };
+  lr_mm: number; tb_mm: number; ties?: string[]; from_cards: number; language?: string;
+}
+export interface FamilyFit {
+  card_id: number; card_name?: string | null; card_number?: string | null; rarity?: string | null;
+  readings?: number; lr_mm?: number | null; tb_mm?: number | null;
+  diff_lr_mm?: number | null; diff_tb_mm?: number | null;
+  fits?: boolean | null; reason?: string;
+}
+export interface FamilyDryRun {
+  name: string; game: string; set: string;
+  proposed?: FamilyProposal | null; cards?: FamilyFit[];
+  tolerance_mm?: number; saved?: boolean; family_id?: number; reason?: string;
+}

@@ -28,6 +28,7 @@ export function TemplatesNav() {
     ["/templates", "By set"],
     ["/templates/frame", "Borderless editor"],
     ["/templates/queue", "Review queue (learned)"],
+    ["/templates/families", "Families"],
   ] as const;
   return (
     <div className="flex flex-wrap gap-1 border-b border-border pb-2">

@@ -54,6 +54,8 @@ import type {
 import type { AIMarkItem, AIMarkCandidate, AIMarkPreset, AIMarksResult, AuthMe, ConfirmAIResult } from "./types";
 import type { TemplateRelearnPreview, TemplateRelearnResult, TemplateSide, TemplateView, TemplateVersions } from "./types";
 import type { GoldenCantSeeItem, GoldenNext, GoldenProgress, GoldenSide } from "./types";
+import type { FamilyDryRun, OffFamilyResp } from "./types";
+import { dryRunQuery, dryRunSaveBody, offFamilyQuery, type DryRunForm, type OffFamilyFilter } from "./lib/families";
 import type { PhotoCheckDryRun, PhotoCheckMark, PhotoCheckMarkIn, PhotoCheckPick, PhotoCheckSuggestions } from "./types";
 
 /** collectibles-hq#169 R21: a dry run, or the count it showed */
@@ -550,6 +552,12 @@ export const api = {
   /** saved: true only when the write read back (collectibles-hq#58); a 409 stale_version throws an ApiError with the conflict */
   postCentering: (id: number, req: CenteringAction) =>
     post<{ id: number; measurements: CenteringMeasurement[]; saved?: boolean; version?: number; awaiting_engine?: boolean; message?: string; inner_lines?: "kept" | "remeasured" | ""; template_relearn?: TemplateRelearnResult }>(`/v1/copies/${id}/centering`, req),
+  /** collectibles-hq#291: templates off their layout family's frame size; a 404 (older API) keeps its status */
+  offFamilyTemplates: (f: OffFamilyFilter) => getStatus<OffFamilyResp>(`/v1/templates/off-family?${offFamilyQuery(f)}`),
+  /** propose a layout family for a set and list which cards fit; writes nothing */
+  familyDryRun: (f: DryRunForm) => getStatus<FamilyDryRun>(`/v1/layout-families/dry-run?${dryRunQuery(f)}`),
+  /** the same dry run, saved as a proposed family (needs a sign-in) */
+  saveFamilyDryRun: (f: DryRunForm) => post<FamilyDryRun>(`/v1/layout-families/dry-run`, dryRunSaveBody(f)),
   /** collectibles-hq#226: the template view (read only) and its images, loaded with authImage */
   templateView: (cardId: number) => get<TemplateView>(`/v1/templates/front/${cardId}/view`),
   templateStripSrc: (cardId: number, side: TemplateSide, opts: TemplateImageOpts = {}) => `${BASE}${templateStripUrl(cardId, side, opts)}`,
