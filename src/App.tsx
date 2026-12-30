@@ -16,6 +16,7 @@ import References from "./pages/References";
 import GoldenSet from "./pages/GoldenSet";
 import PhotoCheck from "./pages/PhotoCheck";
 import Templates from "./pages/Templates";
+import TemplateWork from "./pages/TemplateWork";
 import FrameTemplates from "./pages/FrameTemplates";
 import TemplateView from "./pages/TemplateView";
 import TemplatesHome, { TemplatesSet } from "./pages/TemplatesHome";
@@ -143,6 +144,7 @@ export default function App() {
             <Route path="/templates/view/:cardId" element={<TemplateView />} />
             <Route path="/templates/queue" element={<Templates />} />
             <Route path="/templates/families" element={<TemplateFamilies />} />
+            <Route path="/templates/work" element={<TemplateWork />} />
             {/* old addresses */}
             <Route path="/factory/templates" element={<KeepQuery to="/templates/queue" />} />
             <Route path="/factory/templates/frame" element={<KeepQuery to="/templates/frame" />} />
