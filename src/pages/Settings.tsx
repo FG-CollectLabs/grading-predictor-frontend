@@ -17,6 +17,7 @@ const GROUP_NOTE: Record<string, string> = {
   "AI jobs": "Jobs for the FGL AI worker pool (Claude subscriptions shared with the other apps and the owner's own work). AI runs only when someone asks for it on a copy (Run AI checks now, AI outline check, the tracker's AI check); nothing is scheduled. \"Claude jobs per day\" caps the whole app (the pool allows 40); past it, requests answer \"AI limit reached\" until midnight UTC. Mode paused: nothing new is queued and queued jobs are dropped before a worker takes them (claimed ones finish); the copies wait in their station's queue for you instead. \"All AI jobs: paused\" overrides every purpose. Changes apply within 30 s and are logged below.",
   Dataset: "Which listings become copies we process.",
   "Photo storage": "Read by the photo triage worker and the daily cleanup.",
+  "Photo check": "A script, no AI, grades each copy's photos (Factory › Photo check has the dry run and suggested thresholds). Skipping AI centering needs a Google sign-in to change.",
 };
 
 export default function Settings() {

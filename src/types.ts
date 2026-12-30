@@ -1326,3 +1326,40 @@ export interface TemplateVersions {
 }
 /** a dry run's answer before a template is made live, replaced or retired (R21) */
 export interface TemplateDryRun { dry_run: true; remeasure_count: number; action?: string }
+
+// ── collectibles-hq#299: the photo check (a script on the backend, never AI) ──
+export type PhotoCheckResult = "good" | "usable" | "poor" | "without_both_sides" | "not_checked";
+export interface PhotoCheckCriterion { value: number; grade: string; edge?: string }
+export interface SideCheck {
+  result: string; reasons: string[]; px_per_mm: number; result_id?: number;
+  criteria?: Record<string, PhotoCheckCriterion>;
+  photo?: string; // stored photo path (under /v1/images/)
+  outer_quad?: number[][]; // the outline it was checked on (TL TR BR BL, photo px)
+}
+export interface CopyCheck {
+  copy_id: number; result: PhotoCheckResult | string; reasons: string[];
+  pairing: "both_sides" | "failed" | "not_checked" | string; pairing_reason?: string;
+  sides: Partial<Record<"front" | "back", SideCheck>>;
+  check_version: string; threshold_stamp: string; min_px_per_mm: number;
+}
+export interface PhotoCheckMark {
+  id: number; dry_run_id: number; copy_id: number; part: "front" | "back" | "pair";
+  result_ids: number[]; script_said: string; verdict: "right" | "wrong";
+  should_be?: string | null; note?: string | null; marked_by: string; created_at: string;
+}
+export interface PhotoCheckMarkIn {
+  dry_run_id: number; copy_id: number; part: "front" | "back" | "pair";
+  verdict: "right" | "wrong"; should_be?: string; note?: string;
+}
+export interface PhotoCheckDryRun {
+  id: number; state: "running" | "done" | "failed"; started_by: string; check_version: string; threshold_stamp: string;
+  examined: number; counts: Record<string, number>; error?: string | null; created_at: string; finished_at?: string | null;
+}
+export interface PhotoCheckPick {
+  copy_id: number; group: string; drawn_for: "result" | "seller"; card_name: string;
+  check: CopyCheck; marks: Partial<Record<"front" | "back" | "pair", PhotoCheckMark>>;
+}
+export interface PhotoCheckSuggestion {
+  key: string; current: number; suggested: number; rests_on: number; errors_now: number; errors_suggested: number;
+}
+export interface PhotoCheckSuggestions { marks: number; side_marks: number; suggestions: PhotoCheckSuggestion[]; not_enough: string[] }

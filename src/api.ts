@@ -54,6 +54,7 @@ import type {
 import type { AIMarkItem, AIMarkCandidate, AIMarkPreset, AIMarksResult, AuthMe, ConfirmAIResult } from "./types";
 import type { TemplateRelearnPreview, TemplateRelearnResult, TemplateSide, TemplateView, TemplateVersions } from "./types";
 import type { GoldenCantSeeItem, GoldenNext, GoldenProgress, GoldenSide } from "./types";
+import type { PhotoCheckDryRun, PhotoCheckMark, PhotoCheckMarkIn, PhotoCheckPick, PhotoCheckSuggestions } from "./types";
 
 /** collectibles-hq#169 R21: a dry run, or the count it showed */
 export interface TemplateCountBody { dry_run?: boolean; confirm_count?: number; override_reason?: string }
@@ -587,6 +588,14 @@ export const api = {
   goldenCantSeeList: () => getStatus<{ available: boolean; items: GoldenCantSeeItem[] }>("/v1/golden-set/cant-see?limit=50"),
   goldenTag: (body: { copy_id: number; side: string; kind: "speckled_holo"; remove?: boolean }) =>
     post<{ kinds: string[] }>("/v1/golden-set/tags", body),
+
+  // collectibles-hq#299: the photo check's dry run. Marks need a Google sign-in; suggestions are never applied.
+  photoCheckDryRuns: () => getStatus<{ runs: PhotoCheckDryRun[] }>("/v1/photo-check/dry-runs"),
+  photoCheckDryRun: (id: number) => getStatus<{ run: PhotoCheckDryRun; picks: PhotoCheckPick[] }>(`/v1/photo-check/dry-runs/${id}`),
+  startPhotoCheckDryRun: () => post<{ id: number; state: string }>("/v1/photo-check/dry-runs", {}),
+  postPhotoCheckMark: (body: PhotoCheckMarkIn) => post<PhotoCheckMark>("/v1/photo-check/marks", body),
+  photoCheckSuggestions: (runId?: number) =>
+    getStatus<PhotoCheckSuggestions>(`/v1/photo-check/suggestions${runId ? `?dry_run_id=${runId}` : ""}`),
 
   // Market tracker (read-only, no auth needed)
   getGradedMarket: (displayKey: string) =>
