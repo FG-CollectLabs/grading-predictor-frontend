@@ -478,6 +478,14 @@ function Infra() {
           <div><b className="text-[#e6edf3]">Score report</b> (by hand on the worker host, read only): python -m centering.golden_report runs the confirmed photos as live, with 0.8 on, with 0.9 on and with both, and gives mean and worst errors and the share sent to a person, test share first, per kind; "too few to judge" under 10 test-share sides per kind or 50 overall. It never turns a switch on.</div>
         </div>
       </Section>
+      <Section title="Photo check" lead="collectibles-hq#299: a script, never AI, grades each stored photo and keeps hopeless copies out of AI centering.">
+        <div className="text-xs text-muted bg-surface border border-border rounded-md p-3 leading-relaxed space-y-1">
+          <div><b className="text-[#e6edf3]">Per side</b> (good, usable, poor or not checked: the worst of six): card size (outline height ÷ 88 mm, not the photo's size), blur across the card's edges, glare along an edge, all four corners inside the photo, tilt, and enlargement from a smaller photo. The engine's flags count too (card cut off, corners not found: poor). No outline or an unreadable photo: not checked. The engine itself is untouched.</div>
+          <div><b className="text-[#e6edf3]">Per copy.</b> Without both sides when a photo is missing or triage didn't label them a front and a back; else poor if a side is poor; else not checked if a side or the labels are; else the worse side. The template queue offers each card's best copy in that order, then by the lower side's px/mm.</div>
+          <div><b className="text-[#e6edf3]">When it runs.</b> Only on demand: AI centering's prepare (the tracker's confirm box shows the counts and lists, with Include anyway), the tracker's status with photo_check=1, and the dry run. Results are stored per photo, outline, check version and thresholds (migration 0056), never changed or deleted. Anything it can't check runs as before.</div>
+          <div><b className="text-[#e6edf3]">Settings › Photo check:</b> every threshold, Check photos (on) and Skip AI centering for bad photos (off; only a Google sign-in may change it). Factory › Photo check draws up to 50 copies per result (plus 30 of tcgben21's) for marking and shows the thresholds the marks suggest; nothing is applied from there.</div>
+        </div>
+      </Section>
       <Section title="AI sessions" lead="collectibles-hq#168: an AI working on this site saves as itself, never as a person.">
         <div className="text-xs text-muted bg-surface border border-border rounded-md p-3 leading-relaxed space-y-1">
           <div><b className="text-[#e6edf3]">Its own token.</b> An AI uses AI_SESSION_TOKEN (Settings › AI session), never the admin token or a Google sign-in. Who saved something comes from the token: the AI's saves are stored as ai_session:&lt;model&gt;:&lt;session&gt; whatever the request body says, and lists show "AI (model, session)".</div>
