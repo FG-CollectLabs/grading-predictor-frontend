@@ -28,6 +28,7 @@ export function TemplatesNav() {
     ["/templates", "By set"],
     ["/templates/frame", "Borderless editor"],
     ["/templates/queue", "Review queue (learned)"],
+    ["/templates/approve", "To approve"],
     ["/templates/families", "Families"],
   ] as const;
   return (

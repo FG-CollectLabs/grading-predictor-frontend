@@ -53,6 +53,7 @@ import type {
 
 import type { AIMarkItem, AIMarkCandidate, AIMarkPreset, AIMarksResult, AuthMe, ConfirmAIResult } from "./types";
 import type { TemplateRelearnPreview, TemplateRelearnResult, TemplateSide, TemplateView, TemplateVersions } from "./types";
+import type { ApprovalQueue, ApprovalTab, ApproveVersionResult, BulkApproveResult, RejectResult, TemplateNote } from "./types";
 import type { GoldenCantSeeItem, GoldenNext, GoldenProgress, GoldenSide } from "./types";
 import type { FamilyDryRun, OffFamilyResp } from "./types";
 import { dryRunQuery, dryRunSaveBody, offFamilyQuery, type DryRunForm, type OffFamilyFilter } from "./lib/families";
@@ -558,6 +559,27 @@ export const api = {
   familyDryRun: (f: DryRunForm) => getStatus<FamilyDryRun>(`/v1/layout-families/dry-run?${dryRunQuery(f)}`),
   /** the same dry run, saved as a proposed family (needs a sign-in) */
   saveFamilyDryRun: (f: DryRunForm) => post<FamilyDryRun>(`/v1/layout-families/dry-run`, dryRunSaveBody(f)),
+  /** collectibles-hq#170: Templates › To approve; a 404 (older API) keeps its status */
+  templateApproval: (tab: ApprovalTab, limit = 200, offset = 0) =>
+    getStatus<ApprovalQueue>(`/v1/template-approval?tab=${tab}&limit=${limit}&offset=${offset}`),
+  /** a signed-in person's approval of version N: {dry_run: true} first for the count, then {confirm_count} */
+  approveTemplateVersion: (cardId: number, version: number, body: TemplateCountBody & { override_reason?: string } = {}) =>
+    post<ApproveVersionResult>(`/v1/templates/front/${cardId}/versions/${version}/approve`, body),
+  /** R9: reject with a reason; the dry run says what will happen */
+  rejectTemplateWithReason: (body: { card_id: number; version: number; reason: string; dry_run?: boolean; confirm_count?: number }) =>
+    post<RejectResult>(`/v1/template-approval/reject`, body),
+  /** R11: up to 50 rows in families you've approved, one combined count */
+  bulkApproveTemplates: (body: { items: { card_id: number; version: number }[]; dry_run?: boolean; confirm_count?: number }) =>
+    post<BulkApproveResult>(`/v1/template-approval/bulk-approve`, body),
+  /** R14: Adjust's "disagree" on a spot check (the answer says only whether it was one) */
+  spotCheckAnswer: (body: { card_id: number; version: number; answer: "agree" | "disagree"; via: "adjust" }) =>
+    post<{ spot_check: boolean; stored: boolean }>(`/v1/template-approval/spot-checks`, body),
+  /** R13: a note on a version (a person or an AI session) */
+  addTemplateNote: (body: { card_id: number; version: number; text: string }) =>
+    post<{ note: TemplateNote }>(`/v1/template-approval/notes`, body),
+  /** propose a version learned from an accepted front whose lines a person saw (collectibles-hq#169) */
+  proposeTemplateVersion: (cardId: number, body: { source_measurement_id: number; note?: string }) =>
+    post<{ card_id: number; version: number; status: string }>(`/v1/templates/front/${cardId}/versions`, body),
   /** collectibles-hq#226: the template view (read only) and its images, loaded with authImage */
   templateView: (cardId: number) => get<TemplateView>(`/v1/templates/front/${cardId}/view`),
   templateStripSrc: (cardId: number, side: TemplateSide, opts: TemplateImageOpts = {}) => `${BASE}${templateStripUrl(cardId, side, opts)}`,

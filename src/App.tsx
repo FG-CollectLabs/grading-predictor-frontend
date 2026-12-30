@@ -20,6 +20,7 @@ import FrameTemplates from "./pages/FrameTemplates";
 import TemplateView from "./pages/TemplateView";
 import TemplatesHome, { TemplatesSet } from "./pages/TemplatesHome";
 import TemplateFamilies from "./pages/TemplateFamilies";
+import TemplateApprovals from "./pages/TemplateApprovals";
 import { FactoryShell } from "./components/FactoryNav";
 import Scans from "./pages/Scans";
 import { BatchScans, BatchView } from "./pages/BatchScans";
@@ -143,6 +144,7 @@ export default function App() {
             <Route path="/templates/view/:cardId" element={<TemplateView />} />
             <Route path="/templates/queue" element={<Templates />} />
             <Route path="/templates/families" element={<TemplateFamilies />} />
+            <Route path="/templates/approve" element={<TemplateApprovals />} />
             {/* old addresses */}
             <Route path="/factory/templates" element={<KeepQuery to="/templates/queue" />} />
             <Route path="/factory/templates/frame" element={<KeepQuery to="/templates/frame" />} />
