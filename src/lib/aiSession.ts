@@ -10,6 +10,8 @@ export interface AISession {
   token: string;
   model: string;
   session: string;
+  /** collectibles-hq#265: a session stored by an older site with a blank (or "unknown") label; its saves are refused */
+  labelsMissing?: boolean;
 }
 
 export interface AILabel {
@@ -23,23 +25,44 @@ export function cleanLabel(s: string): string {
   return v || "unknown";
 }
 
+/** cleanLabel without the "unknown" fallback: "" when nothing is left (collectibles-hq#265). */
+export function cleanLabelText(s: string): string {
+  return (s ?? "").replace(/[^A-Za-z0-9 ._-]/g, "").trim().slice(0, 60).trim();
+}
+
+/** The labels a session can't start without: blank after cleaning, or "unknown" (the server refuses both, R7/R8). */
+export function missingLabels(model: string, session: string): ("model" | "run name")[] {
+  const blank = (v: string) => { const c = cleanLabelText(v); return !c || c.toLowerCase() === "unknown"; };
+  const out: ("model" | "run name")[] = [];
+  if (blank(model)) out.push("model");
+  if (blank(session)) out.push("run name");
+  return out;
+}
+
+// labelsMissing is derived from the labels, never stored: kept non-enumerable so it stays out of
+// localStorage and of the session's plain shape.
+function withFlag(v: AISession): AISession {
+  return Object.defineProperty(v, "labelsMissing", { value: missingLabels(v.model, v.session).length > 0, enumerable: false });
+}
+
 export function getAISession(): AISession | null {
   try {
     const raw = localStorage.getItem(KEY);
     if (!raw) return null;
     const s = JSON.parse(raw) as Partial<AISession>;
     if (!s || typeof s.token !== "string" || !s.token) return null;
-    return { token: s.token, model: cleanLabel(s.model ?? ""), session: cleanLabel(s.session ?? "") };
+    const model = cleanLabelText(s.model ?? ""), session = cleanLabelText(s.session ?? "");
+    return withFlag({ token: s.token, model, session });
   } catch {
     return null;
   }
 }
 
 export function startAISession(s: AISession): AISession {
-  const v = { token: s.token.trim(), model: cleanLabel(s.model), session: cleanLabel(s.session) };
+  const v = { token: s.token.trim(), model: cleanLabelText(s.model), session: cleanLabelText(s.session) };
   try { localStorage.setItem(KEY, JSON.stringify(v)); } catch { /* storage blocked */ }
   notify();
-  return v;
+  return withFlag({ ...v });
 }
 
 export function endAISession(): void {

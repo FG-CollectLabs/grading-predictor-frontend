@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { TemplatesNav } from "./TemplatesHome";
-import { ApiError, api, imageUrl, type TemplateCountBody } from "../api";
-import { remeasureConfirmText } from "../lib/templateProfile";
+import { api, imageUrl } from "../api";
+import { withCount } from "../lib/templateCount";
 import AuthImg from "../components/AuthImg";
 import CenteringEditor, { warp } from "../components/CenteringEditor";
 import { currentSession } from "../lib/auth";
@@ -370,23 +370,6 @@ function Editor({ cardId, onBack }: { cardId: number; onBack: () => void }) {
         onNominal={(n) => { setNominal("manual"); setManual(n); }} />}
     </div>
   );
-}
-
-// collectibles-hq#169 R21: a change that re-measures copies asks for the count first (dry run),
-// shows it, and sends it back; the backend refuses a count that no longer matches.
-async function withCount(what: string, call: (b: TemplateCountBody) => Promise<{ remeasure_count?: number; dry_run?: boolean }>) {
-  const dry = await call({ dry_run: true });
-  const n = dry.remeasure_count ?? 0;
-  if (!window.confirm(remeasureConfirmText(what, n))) return;
-  try {
-    await call({ confirm_count: n });
-  } catch (e) {
-    // the gate is on and the test didn't pass: a person may activate anyway, with a reason (R14)
-    if (!(e instanceof ApiError) || (e.body as { error?: string } | null)?.error !== "override_reason_required") throw e;
-    const reason = window.prompt("The automatic test didn't pass. Activate anyway? Say why:")?.trim();
-    if (!reason) return;
-    await call({ confirm_count: n, override_reason: reason });
-  }
 }
 
 function Status({ tpl, busy, cardId, act, paths, onNominal }: {
