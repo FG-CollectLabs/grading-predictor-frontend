@@ -53,6 +53,7 @@ import type {
 
 import type { AIMarkItem, AIMarkCandidate, AIMarkPreset, AIMarksResult, AuthMe, ConfirmAIResult } from "./types";
 import type { TemplateRelearnPreview, TemplateRelearnResult, TemplateSide, TemplateView, TemplateVersions } from "./types";
+import type { WorkCard, WorkDone, WorkLine, WorkQueue, WorkSide, WorkValidateResult } from "./types";
 import type { GoldenCantSeeItem, GoldenNext, GoldenProgress, GoldenSide } from "./types";
 import type { FamilyDryRun, OffFamilyResp } from "./types";
 import { dryRunQuery, dryRunSaveBody, offFamilyQuery, type DryRunForm, type OffFamilyFilter } from "./lib/families";
@@ -86,6 +87,14 @@ export function templateStripUrl(cardId: number, side: TemplateSide, opts: Templ
   return `/v1/templates/front/${cardId}/strip/${side}.jpg${templateImageQuery(opts)}`;
 }
 /** collectibles-hq#226 R3: the API path of the straightened card with its cut and lines */
+/** collectibles-hq#171: a side strip or corner of a front measurement, cut drawn, no inner line (the page draws them) */
+export function workStripUrl(cardId: number, side: WorkSide, m: number, size: "s" | "m" | "l" = "l"): string {
+  return `${BASE}/v1/template-work/cards/${cardId}/strip/${side}.jpg?m=${m}&size=${size}`;
+}
+export function workCornerUrl(cardId: number, corner: string, m: number, size: "s" | "m" | "l" = "l"): string {
+  return `${BASE}/v1/template-work/cards/${cardId}/corner/${corner}.jpg?m=${m}&size=${size}`;
+}
+
 export function templatePhotoUrl(cardId: number, opts: Omit<TemplateImageOpts, "size"> = {}): string {
   return `/v1/templates/front/${cardId}/photo.jpg${templateImageQuery(opts)}`;
 }
@@ -526,6 +535,24 @@ export const api = {
     send<{ deleted?: boolean; remeasuring?: number; remeasure_count?: number; dry_run?: boolean }>("DELETE", `/v1/templates/front/${cardId}?${templateCountQuery(body)}`),
   retireTemplate: (cardId: number, body: TemplateCountBody & { reason?: string } = {}) =>
     post<{ remeasuring?: number; remeasure_count?: number; dry_run?: boolean; live_status?: string }>(`/v1/templates/front/${cardId}/retire`, body),
+  // collectibles-hq#171: the Template work page. Writes take the caller's name from the token.
+  workQueue: (scope: string, limit = 100) =>
+    getStatus<WorkQueue>(`/v1/template-work/queue?scope=${encodeURIComponent(scope)}&limit=${limit}`),
+  workNext: (body: { scope: string; since: string; after?: number }) => post<WorkCard | WorkDone>(`/v1/template-work/next`, body),
+  workOpen: (cardId: number, body: { scope: string; since: string }) => post<WorkCard>(`/v1/template-work/cards/${cardId}/open`, body),
+  workCard: (cardId: number, scope: string, since: string) =>
+    getStatus<WorkCard>(`/v1/template-work/cards/${cardId}?scope=${encodeURIComponent(scope)}&since=${encodeURIComponent(since)}`),
+  workSource: (cardId: number, body: { next?: boolean; copy_id?: number; scope: string; since: string }) =>
+    post<WorkCard>(`/v1/template-work/cards/${cardId}/source`, body),
+  workDraft: (cardId: number, body: { copy_id: number; base_measurement_id: number; lines: Record<WorkSide, WorkLine>; profile: Record<string, unknown> }) =>
+    post<{ draft_id: number; lines: Record<WorkSide, WorkLine>; claim: { expires_at: string } }>(`/v1/template-work/cards/${cardId}/draft`, body),
+  workValidate: (cardId: number, draftId: number) => post<WorkValidateResult>(`/v1/template-work/cards/${cardId}/validate`, { draft_id: draftId }),
+  workSend: (cardId: number, reason: string, draftId?: number) =>
+    post<{ status: string }>(`/v1/template-work/cards/${cardId}/send-to-person`, { reason, draft_id: draftId }),
+  workSkip: (cardId: number, note?: string) => post<{ status: string; hold_until: string }>(`/v1/template-work/cards/${cardId}/skip`, { note }),
+  /** collectibles-hq#169: a person's approval of a version (Google sign-in); {dry_run: true} first for the re-measure count */
+  approveTemplateVersion: (cardId: number, version: number, body: TemplateCountBody = {}) =>
+    post<{ remeasure_count?: number; remeasuring?: number; dry_run?: boolean; status?: string }>(`/v1/templates/front/${cardId}/versions/${version}/approve`, body),
   /** versions, checkpoints and profile; null on an older backend (no such route) */
   templateVersions: (cardId: number) =>
     get<TemplateVersions>(`/v1/templates/front/${cardId}/versions`).catch(() => null),

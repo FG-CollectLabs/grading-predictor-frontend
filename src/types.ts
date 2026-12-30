@@ -1396,3 +1396,79 @@ export interface FamilyDryRun {
   proposed?: FamilyProposal | null; cards?: FamilyFit[];
   tolerance_mm?: number; saved?: boolean; family_id?: number; reason?: string;
 }
+
+// ── Template work page (collectibles-hq#171); every field an older backend may leave out is optional ──
+
+export type WorkSide = "left" | "right" | "top" | "bottom";
+
+export interface WorkCandidate { n: number; mm: number; engine: boolean }
+
+/** one side of a draft: a candidate (its number and mm) or "no edge here" */
+export interface WorkLine { candidate?: number; mm?: number; no_edge?: boolean }
+
+export interface WorkRow {
+  card_id: number; card_name: string; set_code: string; set_name: string; card_number: string; language: string;
+  tier: number; tier_label: string; why: string; raw_usd: number | null;
+  version?: number; version_status?: string; held_by_me?: boolean; with_person?: boolean;
+}
+
+export interface WorkWatchlist { available: boolean; note: string }
+
+export interface WorkQueue {
+  items: WorkRow[]; total: number; watchlist?: WorkWatchlist; engine_version?: string;
+  migration_missing?: boolean; message?: string; as_of?: string;
+}
+
+export interface WorkSource {
+  copy_id: number; measurement_id: number; photo_result: string; tier: string; px_per_mm: number;
+  blur_px: number | null; glare: number | null; glare_edge?: string; glare_checked: boolean; reason?: string; rank?: number; of?: number;
+}
+
+export interface WorkCheckpoint { by: string; at: string; actor?: string }
+
+export interface WorkAIValidation { by: string; at: string; version: number; ref_sha256: string; engine_version: string; valid?: boolean }
+
+export interface WorkVersion {
+  id: number; version: number; status: string; built: boolean;
+  checkpoints?: Record<string, WorkCheckpoint | null | undefined>;
+  test: { passed?: boolean; reason?: string; ran_at?: string; usable?: number; passed_copies?: number } | null;
+  test_requested_at?: string | null;
+  ai_validation: WorkAIValidation | null;
+  approved: WorkCheckpoint | null;
+  source_inner_mm?: Partial<Record<WorkSide, number>>;
+  stage?: string;
+}
+
+export interface WorkTestCopy { copy_id: number; measurement_id: number | null; usable: boolean; passed: boolean; failed: string[]; why?: string }
+
+export interface WorkProfileField { field: string; value: unknown; state: string }
+
+export interface WorkCard {
+  card: { id: number; card_name: string; set_code: string; set_name: string; card_number: string; language: string; rarity: string; game: string; image_url: string | null };
+  family: { id: number | null; name: string; locked: boolean; lock_reason: string };
+  progress: { position: number; total: number; scope_label: string };
+  claim: { held_by: string; mine: boolean; expires_at: string } | null;
+  source: WorkSource | null;
+  excluded_copies: WorkSource[];
+  candidates: Record<WorkSide, WorkCandidate[]>;
+  proposed: Partial<Record<WorkSide, WorkCandidate | null>>;
+  draft: { id: number; copy_id: number; base_measurement_id: number; lines: Partial<Record<WorkSide, WorkLine>>; profile: Record<string, unknown>; by: string; at: string } | null;
+  profile_fields: WorkProfileField[];
+  version: WorkVersion | null;
+  test_copies: WorkTestCopy[];
+  strip: { ppmm: Record<string, number>; before_cut_mm: number; depth_mm: number; corner_mm: number };
+  watchlist?: WorkWatchlist;
+  status_words?: Record<string, string>;
+  why?: string;
+  with_person?: { at: string; by: string; reason: string };
+  note?: string;
+  migration_missing?: boolean;
+  message?: string;
+}
+
+export interface WorkDone { done: true; total: number; message?: string }
+
+export interface WorkValidateResult {
+  card_id: number; stage: string; version?: number; status?: string;
+  ai_validation?: WorkAIValidation; claim?: { expires_at: string };
+}
