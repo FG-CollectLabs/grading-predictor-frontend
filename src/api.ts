@@ -55,6 +55,7 @@ import type { AIMarkItem, AIMarkCandidate, AIMarkPreset, AIMarksResult, AuthMe, 
 import type { TemplateRelearnPreview, TemplateRelearnResult, TemplateSide, TemplateView, TemplateVersions } from "./types";
 import type { GoldenCantSeeItem, GoldenNext, GoldenProgress, GoldenSide } from "./types";
 import type { FamilyDryRun, OffFamilyResp } from "./types";
+import type { CopyCheckDetail, CopyCheckList, DesignCentering } from "./types";
 import { dryRunQuery, dryRunSaveBody, offFamilyQuery, type DryRunForm, type OffFamilyFilter } from "./lib/families";
 import type { PhotoCheckDryRun, PhotoCheckMark, PhotoCheckMarkIn, PhotoCheckPick, PhotoCheckSuggestions } from "./types";
 
@@ -88,6 +89,21 @@ export function templateStripUrl(cardId: number, side: TemplateSide, opts: Templ
 /** collectibles-hq#226 R3: the API path of the straightened card with its cut and lines */
 export function templatePhotoUrl(cardId: number, opts: Omit<TemplateImageOpts, "size"> = {}): string {
   return `/v1/templates/front/${cardId}/photo.jpg${templateImageQuery(opts)}`;
+}
+/** collectibles-hq#326 R17: the official image with the template's lines drawn on it */
+export function templateOfficialImageUrl(cardId: number, size: "s" | "m" | "l" = "m"): string {
+  return `/v1/templates/front/${cardId}/official.jpg?size=${size}`;
+}
+export interface CopyCheckQuery { results?: string[]; game?: string; set?: string; limit?: number; offset?: number }
+export function copyCheckQuery(q: CopyCheckQuery): string {
+  const p = new URLSearchParams();
+  if (q.results?.length) p.set("result", q.results.join(","));
+  if (q.game) p.set("game", q.game);
+  if (q.set) p.set("set", q.set);
+  if (q.limit != null) p.set("limit", String(q.limit));
+  if (q.offset) p.set("offset", String(q.offset));
+  const s = p.toString();
+  return s ? `?${s}` : "";
 }
 // The admin token is entered once per browser (Settings → API token) and kept
 // in localStorage; it is no longer built into the site, which anyone can read.
@@ -562,6 +578,13 @@ export const api = {
   templateView: (cardId: number) => get<TemplateView>(`/v1/templates/front/${cardId}/view`),
   templateStripSrc: (cardId: number, side: TemplateSide, opts: TemplateImageOpts = {}) => `${BASE}${templateStripUrl(cardId, side, opts)}`,
   templatePhotoSrc: (cardId: number, opts: TemplateImageOpts = {}) => `${BASE}${templatePhotoUrl(cardId, opts)}`,
+  /** collectibles-hq#326: the copy check (stored rows; a refresh needs a sign-in) */
+  copyCheckList: (q: CopyCheckQuery = {}) => get<CopyCheckList>(`/v1/templates/copy-check${copyCheckQuery(q)}`),
+  templateCopyCheck: (cardId: number) => get<CopyCheckDetail>(`/v1/templates/front/${cardId}/copy-check`).catch(() => null),
+  refreshTemplateCopyCheck: (cardId: number) => post<CopyCheckDetail>(`/v1/templates/front/${cardId}/copy-check/refresh`, {}),
+  refreshAllCopyChecks: () => post<{ started?: boolean; running?: boolean; started_at?: string }>(`/v1/templates/copy-check/refresh`, {}),
+  templateOfficialSrc: (cardId: number, size: "s" | "m" | "l" = "m") => `${BASE}${templateOfficialImageUrl(cardId, size)}`,
+  copyDesignCentering: (copyId: number) => get<DesignCentering>(`/v1/copies/${copyId}/design-centering`).catch(() => null),
   /** would a front fix on this copy replace the card's template, and how many readings get re-measured (R14) */
   copyTemplateRelearn: (copyId: number) => get<TemplateRelearnPreview>(`/v1/copies/${copyId}/template-relearn`),
 

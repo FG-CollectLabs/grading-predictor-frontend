@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api } from "../api";
 import AuthImg from "../components/AuthImg";
+import CopyCheckPanel from "../components/CopyCheckPanel";
 import TemplateProfilePanel from "../components/TemplateProfilePanel";
 import { fixLink, gapSums, navKey, navState, ratioText, relearnStateText, setByText, sizeCheckText } from "../lib/templateView";
 import type { InnerMM, TemplateView as TV } from "../types";
@@ -97,6 +98,8 @@ export default function TemplateView() {
 
       <SizeCheckBox verdict={size.verdict} lines={size.lines} mismatch={v.size_check?.state === "mismatch"} />
 
+      <CopyCheckPanel cardId={cardId} />
+
       <p className="text-[11px] text-muted" id="tpl-legend">
         <span className="font-semibold" style={{ color: "#ff00ff" }}>magenta</span> = the cut (card edge) ·{" "}
         <span className="font-semibold" style={{ color: "#00e6ff" }}>cyan</span> = the template's line. Drawn from the source copy's saved measurement.
@@ -104,8 +107,16 @@ export default function TemplateView() {
 
       {src && !src.private && src.has_outline !== false ? (
         <div className="flex flex-col gap-3 lg:flex-row">
-          <div className="shrink-0">
-            <AuthImg src={api.templatePhotoSrc(cardId)} alt="the source photo, straightened, with the cut and the four lines" className="w-full max-w-xs rounded border border-border" fallback="photo unavailable" />
+          <div className="shrink-0 flex gap-2">
+            <figure className="text-center">
+              <AuthImg src={api.templatePhotoSrc(cardId)} alt="the source photo, straightened, with the cut and the four lines" className="w-full max-w-[12rem] sm:max-w-xs rounded border border-border" fallback="photo unavailable" />
+              <figcaption className="text-[10px] text-muted">source photo</figcaption>
+            </figure>
+            {/* collectibles-hq#326 R17: the same lines on the official image, beside the photo they were learned from */}
+            <figure id="tpl-official" className="text-center">
+              <AuthImg src={api.templateOfficialSrc(cardId, "m")} alt="the official image with the template's four lines" className="w-full max-w-[12rem] sm:max-w-xs rounded border border-border" fallback="no official image" />
+              <figcaption className="text-[10px] text-muted">official image</figcaption>
+            </figure>
           </div>
           <Strips cardId={cardId} size="l" prefix="tpl-strip" />
         </div>
