@@ -4,6 +4,7 @@ import { api } from "../api";
 import type { CardCoverage, SetCoverage } from "../types";
 import LazyStrips from "../components/LazyStrips";
 import { isSizeMismatch, sizeMismatchCount } from "../lib/templateView";
+import { COPY_CHECK_RESULTS, filterRows, resultLabel, resultTone } from "../lib/copyCheck";
 
 // Templates, set by set: every card with photographed copies, which have a
 // front template (active, in progress) and which still need one. Work a set
@@ -29,6 +30,7 @@ export function TemplatesNav() {
     ["/templates/frame", "Borderless editor"],
     ["/templates/queue", "Review queue (learned)"],
     ["/templates/families", "Families"],
+    ["/templates/copy-check", "Copy check"],
   ] as const;
   return (
     <div className="flex flex-wrap gap-1 border-b border-border pb-2">
@@ -113,6 +115,7 @@ export function TemplatesSet() {
   const [cards, setCards] = useState<CardCoverage[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [filter, setFilter] = useState<"todo" | "progress" | "active" | "all" | "size">("todo");
+  const [ccFilter, setCcFilter] = useState<string | null>(null);
   useEffect(() => {
     setCards(null);
     api.templateSetCoverage(game, code).then(setCards).catch((e) => setErr(String(e)));
@@ -120,7 +123,12 @@ export function TemplatesSet() {
   const bucket = (c: CardCoverage) => (!c.template_status ? "todo" : c.template_status === "active" ? "active" : "progress");
   const counts = { todo: 0, progress: 0, active: 0, all: 0, size: sizeMismatchCount(cards ?? []) };
   for (const c of cards ?? []) { counts.all++; counts[bucket(c)]++; }
-  const rows = (cards ?? []).filter((c) => filter === "all" || (filter === "size" ? isSizeMismatch(c) : bucket(c) === filter));
+  const byStatus = (cards ?? []).filter((c) => filter === "all" || (filter === "size" ? isSizeMismatch(c) : bucket(c) === filter));
+  // collectibles-hq#326 R15: the copy check's result per card, filterable on top of the status filter
+  const rows = filterRows(byStatus, ccFilter ? [ccFilter] : []);
+  const ccCounts: Record<string, number> = {};
+  for (const c of byStatus) if (c.copy_check) ccCounts[c.copy_check.result] = (ccCounts[c.copy_check.result] ?? 0) + 1;
+  const hasCopyCheck = (cards ?? []).some((c) => c.copy_check);
   const borderless = game === "riftbound";
   return (
     <div className="space-y-3">
@@ -137,6 +145,16 @@ export function TemplatesSet() {
             className={`rounded px-2 min-h-[44px] sm:min-h-0 sm:py-0.5 text-[11px] ${filter === k ? "bg-accent text-bg font-semibold" : "border border-border hover:text-accent"}`}>{l} ({counts[k]})</button>
         ))}
       </div>
+      {hasCopyCheck && (
+        <div className="flex flex-wrap gap-1 items-center" aria-label="Filter by copy check">
+          <span className="text-[11px] text-muted">Copy check:</span>
+          {COPY_CHECK_RESULTS.map((k) => (
+            <button key={k} id={`tpl-cc-filter-${k}`} onClick={() => setCcFilter(ccFilter === k ? null : k)} aria-pressed={ccFilter === k}
+              className={`rounded px-2 min-h-[44px] sm:min-h-0 sm:py-0.5 text-[11px] ${ccFilter === k ? "bg-accent text-bg font-semibold" : "border border-border hover:text-accent"}`}>
+              {resultLabel(k)} ({ccCounts[k] ?? 0})</button>
+          ))}
+        </div>
+      )}
       {err && <div className="text-red-400 text-xs break-all">{err}</div>}
       {!cards ? (!err && <div className="text-xs text-muted">loading…</div>) : (
         <table className="text-xs w-full max-w-5xl">
@@ -155,6 +173,8 @@ export function TemplatesSet() {
                   {st && <> · <Link id={`tpl-view-link-${c.card_id}`} aria-label={`view ${c.card_name}'s template`} to={`/templates/view/${c.card_id}`} className="text-accent hover:underline">view</Link></>}
                   {isSizeMismatch(c) && <div className="text-red-400">size doesn't match{c.size_check?.lr_diff != null ? ` (left+right ${c.size_check.lr_diff > 0 ? "+" : ""}${c.size_check.lr_diff.toFixed(2)}, top+bottom ${(c.size_check.tb_diff ?? 0) > 0 ? "+" : ""}${(c.size_check.tb_diff ?? 0).toFixed(2)} mm)` : ""}</div>}
                   {c.size_check?.state === "not_enough" && <div className="text-muted">not enough cards to compare ({c.size_group_n ?? 0})</div>}
+                  {c.copy_check && <div id={`tpl-cc-${c.card_id}`} className={resultTone(c.copy_check.result)}>copies: {resultLabel(c.copy_check.result)}
+                    {c.copy_check.distance_pp != null && <span className="text-muted"> · {c.copy_check.distance_pp.toFixed(1)} points off · {c.copy_check.good_copies} copies</span>}</div>}
                   {st && c.size_check && <LazyStrips cardId={c.card_id} name={c.card_name} />}</td>
                 <td>
                   {borderless || c.template_mode === "frame"

@@ -4,6 +4,7 @@ import AccountButton from "../components/AccountButton";
 import { AISessionBox } from "../components/AISessionBanner";
 import { useAuth } from "../lib/auth";
 import type { Setting, SettingChange, SettingValue } from "../types";
+import { formatMmById, parseMmById, type MmById } from "../lib/copyCheck";
 
 // Operating settings (backend internal/predictor/settings.go): AI job sizes,
 // the per-card cap, photo storage limits, housekeeping. Edits take effect on
@@ -41,6 +42,7 @@ export default function Settings() {
   const invalid = (s: Setting, v: SettingValue | null) =>
     v === null || s.kind === "bool" ? null
       : s.kind === "enum" ? ((s.options ?? []).includes(v as string) ? null : (s.options ?? []).join(" or "))
+      : s.kind === "mm_by_id" ? (typeof v === "object" && !Array.isArray(v) ? null : "layout id = mm, …")
       : s.kind === "ids" ? (Array.isArray(v) && v.every((x) => Number.isInteger(x) && x > 0) && v.length <= s.max ? null : `card ids (up to ${s.max})`)
       : Number.isNaN(v as number) ? "a number"
       : (v as number) < s.min || (v as number) > s.max ? `${s.min}–${s.max}`
@@ -105,7 +107,7 @@ export default function Settings() {
                       {has && <span className="ml-2 text-yellow text-[10px]">changed</span>}
                     </div>
                     <div className="text-[10px] text-muted">
-                      {s.help} Default {Array.isArray(s.default) ? (s.default.length ? s.default.join(", ") : "none") : String(s.default)}{s.unit && !Array.isArray(s.default) ? ` ${s.unit}` : ""}.
+                      {s.help} Default {s.kind === "mm_by_id" ? (formatMmById(s.default as MmById) || "none") : Array.isArray(s.default) ? (s.default.length ? s.default.join(", ") : "none") : String(s.default)}{s.unit && !Array.isArray(s.default) ? ` ${s.unit}` : ""}.
                       {s.is_set && s.updated_at && ` Set ${new Date(s.updated_at).toLocaleString()}.`}
                     </div>
                   </div>
@@ -120,6 +122,11 @@ export default function Settings() {
                         <input type="checkbox" checked={Boolean(shown)} onChange={(e) => set(e.target.checked)} />
                         {shown ? "on" : "off"}
                       </label>
+                    ) : s.kind === "mm_by_id" ? (
+                      <>
+                        <MmByIdInput value={typeof shown === "object" && !Array.isArray(shown) ? shown : null} bad={!!problem} onChange={set} />
+                        <span className="text-[10px] text-muted w-20">{s.unit}</span>
+                      </>
                     ) : s.kind === "ids" ? (
                       <>
                         <IdsInput value={Array.isArray(shown) ? shown : []} bad={!!problem} onChange={set} />
@@ -269,5 +276,25 @@ function TokenBox() {
       {msg && <span className="text-muted">{msg}</span>}
     </div>
     </div>
+  );
+}
+
+// collectibles-hq#326 R20: a value per layout family, typed as "12=5.2, 14=4.8"; text that doesn't parse
+// is kept as a string so the row shows it as invalid and Save stays off
+function MmByIdInput({ value, bad, onChange }: { value: MmById | null; bad: boolean; onChange: (v: SettingValue) => void }) {
+  const [text, setText] = useState(() => formatMmById(value));
+  return (
+    <input
+      type="text"
+      value={text}
+      placeholder="layout id = mm"
+      onChange={(e) => {
+        setText(e.target.value);
+        const r = parseMmById(e.target.value);
+        onChange(r.ok ? r.value : e.target.value);
+      }}
+      title={(() => { const r = parseMmById(text); return r.ok ? "" : r.error; })()}
+      className={`w-40 bg-bg border rounded px-2 py-1 text-xs ${bad ? "border-red-400" : "border-border"}`}
+    />
   );
 }

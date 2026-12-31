@@ -693,9 +693,9 @@ export interface InfraCapacity {
   steady_bytes_per_day: number; days: InfraCapacityDay[];
 }
 
-export type SettingValue = number | boolean | number[] | string;
+export type SettingValue = number | boolean | number[] | string | Record<string, number>;
 export interface Setting {
-  key: string; group: string; label: string; help: string; kind: "int" | "float" | "bool" | "ids" | "enum"; unit?: string; options?: string[];
+  key: string; group: string; label: string; help: string; kind: "int" | "float" | "bool" | "ids" | "enum" | "mm_by_id"; unit?: string; options?: string[];
   default: SettingValue; min: number; max: number;
   value: SettingValue; is_set: boolean; updated_at: string | null; updated_by: string | null;
 }
@@ -954,6 +954,47 @@ export interface CardCoverage {
   template_source_copy_id?: number | null;
   size_check?: TemplateSizeBrief;
   size_group_n?: number;
+  /** collectibles-hq#326 R15 (older backends, or before the first refresh: absent) */
+  copy_check?: CoverageCopyCheck;
+}
+
+// ── copy check (collectibles-hq#326); every field may be missing from an older backend ──
+export type CopyCheckResult = "size_mismatch" | "not_enough" | "unverified" | "misplaced" | "slightly_off" | "verified";
+export interface CoverageCopyCheck { result: string; distance_pp: number | null; good_copies: number; sellers: number; stale?: boolean }
+export interface AxisNormal {
+  kind: "even" | "uneven"; state: "confirmed" | "unverified"; source?: string; reason?: string;
+  nominal_mm?: [number, number]; expected_mm?: [number, number];
+  detail?: { annotations?: number; official_mm?: [number, number] };
+}
+export interface CopyMisplaced { axis: "lr" | "tb"; wide?: string; line?: string; direction?: string; sure: boolean; text: string }
+export interface CopyCheckRow {
+  card_id: number; card_name?: string; set_code?: string; card_number?: string; game?: string; mode?: string;
+  version_id?: number | null; result?: string; reason?: string | null; stale?: boolean; stored?: boolean;
+  good_copies?: number; sellers?: number;
+  split?: { lr: number; tb: number } | null;
+  adjusted?: { lr: number | null; tb: number | null } | null;
+  median_mm?: { left: number; right: number; top: number; bottom: number } | null;
+  distance_pp?: number | null; misplaced?: CopyMisplaced[]; size_state?: string;
+  normal?: { lr?: AxisNormal; tb?: AxisNormal; width_mm?: number } | null;
+  normal_state?: { lr?: string; tb?: string };
+  refreshed_at?: string | null;
+}
+export interface CopyCheckDetail extends CopyCheckRow {
+  excluded_flags?: string[];
+  official_border?: { version_id: number; found: boolean; gaps_mm?: Record<string, number> | null; error?: string | null; created_at: string } | null;
+}
+export interface CopyCheckSettings { min_copies: number; min_sellers: number; verified_band: number; outer_limit: number }
+export interface CopyCheckList {
+  order?: string; rows: CopyCheckRow[]; total: number; counts: Record<string, number>; migration_missing?: boolean;
+  refresh?: { running: boolean; started_at: string | null; last_full_at: string | null; error: string | null };
+  settings?: CopyCheckSettings;
+}
+export interface DesignCentering {
+  plain: { lr: number; tb: number } | null;
+  adjusted: { lr: number; tb: number } | null;
+  normal?: { lr?: AxisNormal; tb?: AxisNormal } | null;
+  width_mm?: number | null;
+  template?: { card_id: number; version_id: number | null; result: string } | null;
 }
 
 // ── template view (collectibles-hq#226); every field may be missing from an older backend ──

@@ -6,6 +6,7 @@ import type { CenteringMeasurement, CopyDetail, CopyList, CopyPhoto, ReviewSteps
 import CenteringEditor from "../components/CenteringEditor";
 import ConfirmAILines from "../components/ConfirmAILines";
 import TemplateStatusLine from "../components/TemplateStatusLine";
+import DesignCentering from "../components/DesignCentering";
 import { actorText } from "../lib/aiSession";
 import ConditionStep from "../components/ConditionStep";
 import AIRushButton from "../components/AIRushButton";
@@ -727,6 +728,7 @@ export default function CopyReview() {
                 </div>
                 <ConfirmAILines copyId={copy.id} side={side} measurements={centering.filter((m) => m.side === side)} onDone={setCentering} />
                 <TemplateStatusLine copyId={copy.id} side={side} measurements={centering} />
+                {side === "front" && <DesignCentering copyId={copy.id} />}
                 <CenteringEditor
                   key={`${side}-${path}`}
                   copyId={copy.id}

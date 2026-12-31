@@ -19,6 +19,7 @@ import Templates from "./pages/Templates";
 import FrameTemplates from "./pages/FrameTemplates";
 import TemplateView from "./pages/TemplateView";
 import TemplatesHome, { TemplatesSet } from "./pages/TemplatesHome";
+import TemplateCopyCheck from "./pages/TemplateCopyCheck";
 import TemplateFamilies from "./pages/TemplateFamilies";
 import { FactoryShell } from "./components/FactoryNav";
 import Scans from "./pages/Scans";
@@ -143,6 +144,7 @@ export default function App() {
             <Route path="/templates/view/:cardId" element={<TemplateView />} />
             <Route path="/templates/queue" element={<Templates />} />
             <Route path="/templates/families" element={<TemplateFamilies />} />
+            <Route path="/templates/copy-check" element={<TemplateCopyCheck />} />
             {/* old addresses */}
             <Route path="/factory/templates" element={<KeepQuery to="/templates/queue" />} />
             <Route path="/factory/templates/frame" element={<KeepQuery to="/templates/frame" />} />
